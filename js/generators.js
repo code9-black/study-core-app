@@ -6,6 +6,8 @@ const Generators = (() => {
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const sgn = (n) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+  // 숫자 뒤 조사: 3(삼)·6(육)처럼 받침이 있으면 '으로', 2·4·5·9나 ㄹ받침(1·7·8)이면 '로'
+  const ro = (n) => (/[036]$/.test(String(Math.abs(n))) ? '으로' : '로');
 
   // ---------- 수학: 일차방정식 (이항) ----------
   function linearEq(level) {
@@ -34,8 +36,8 @@ const Generators = (() => {
     }
     const a = rnd(2, 5), x = rnd(-6, 9) || 2, b = rnd(1, 9), c = a * x + b;
     return {
-      q: `$${a}x + ${b} = ${c}$`, answer: [String(x)], inputmode: 'text', hint: `① +${b} → -${b} 로 넘기고 ② 양변을 ${a}로 나눠요`,
-      explain: `① 넘기면 +${b} → -${b}: $${a}x = ${c} ${sgn(-b)} = ${c - b}$ ② 양변을 ${a}로 나누면 $x = ${x}$`,
+      q: `$${a}x + ${b} = ${c}$`, answer: [String(x)], inputmode: 'text', hint: `① +${b} → -${b} 로 넘기고 ② 양변을 ${a}${ro(a)} 나눠요`,
+      explain: `① 넘기면 +${b} → -${b}: $${a}x = ${c} ${sgn(-b)} = ${c - b}$ ② 양변을 ${a}${ro(a)} 나누면 $x = ${x}$`,
     };
   }
 
@@ -51,6 +53,8 @@ const Generators = (() => {
   };
   const third = (v) => (v === 'have' ? 'has' : /(s|sh|ch|x|o|z)$/.test(v) ? `${v}es` : /[^aeiou]y$/.test(v) ? `${v.slice(0, -1)}ies` : `${v}s`);
   const naive = (v) => `${v}s`; // 학생이 자주 하는 실수: 무조건 s
+  // 영어 주어 뒤 조사: Tom, My mom처럼 소리가 받침으로 끝나면 '은', 아니면 '는'
+  const eun = (sub) => (/m$/.test(sub) ? '은' : '는');
   const ing = (v) => (/[^e]e$/.test(v) ? `${v.slice(0, -1)}ing` : `${v}ing`); // make → making
   const why = (v) => (v === 'have' ? 'have는 has로 모양이 바뀌어요.'
     : /(s|sh|ch|x|o|z)$/.test(v) ? `-${v.match(/(sh|ch|s|x|o|z)$/)[1]}로 끝나서 es를 붙여요.`
@@ -70,11 +74,11 @@ const Generators = (() => {
       if (negative) {
         const right = `${plural ? "don't" : "doesn't"} ${v}`;
         return { q: `${sub} (not ${v}) ${o}.`, choices: [`don't ${v}`, `doesn't ${v}`, `doesn't ${third(v)}`], answer: [right],
-          explain: plural ? `${sub}는 여러 명이라 don't + 동사원형!` : `${sub}는 딱 1명이라 doesn't. doesn't 뒤에는 동사원형 ${v}! (s는 doesn't가 이미 가져갔어요)` };
+          explain: plural ? `${sub}${eun(sub)} 여러 명이라 don't + 동사원형!` : `${sub}${eun(sub)} 딱 1명이라 doesn't. doesn't 뒤에는 동사원형 ${v}! (s는 doesn't가 이미 가져갔어요)` };
       }
       const cap = aux[0].toUpperCase() + aux.slice(1);
       return { q: `( ? ) ${mid(sub)} ${v} ${o}?`, choices: ['Do', 'Does', 'Is'], answer: [cap],
-        explain: plural ? `${sub}는 여러 명이라 Do로 물어요.` : `${sub}는 딱 1명이라 Does로 물어요. 뒤의 동사는 원형 ${v} 그대로!` };
+        explain: plural ? `${sub}${eun(sub)} 여러 명이라 Do로 물어요.` : `${sub}${eun(sub)} 딱 1명이라 Does로 물어요. 뒤의 동사는 원형 ${v} 그대로!` };
     }
     const group = level === 0 ? pick(['s', 's', 's', 'not']) : pick(['es', 'ies', 'has', 'plural', 's']);
     if (group === 'not' || group === 'plural') {
@@ -83,7 +87,7 @@ const Generators = (() => {
       const o = o0;
       const wrong = level === 0 ? [third(v), ing(v)] : [third(v), naive(v) !== third(v) ? naive(v) : ing(v)];
       return { q: `${sub} (${v}) ${o}.`, choices: [v, ...wrong], answer: [v],
-        explain: group === 'not' ? `${sub}는 '${sub === 'I' ? '나' : '너'}'예요. 나와 너에게는 s를 붙이지 않아요. 그래서 ${v} 그대로!` : `${sub}는 여러 명! s는 딱 1명일 때만 붙여요. 그래서 ${v} 그대로.` };
+        explain: group === 'not' ? `${sub}${eun(sub)} '${sub === 'I' ? '나' : '너'}'예요. 나와 너에게는 s를 붙이지 않아요. 그래서 ${v} 그대로!` : `${sub}${eun(sub)} 여러 명! s는 딱 1명일 때만 붙여요. 그래서 ${v} 그대로.` };
     }
     const [v, o0] = pick(VERBS[group]);
     const sub = pick(SINGULAR);
@@ -91,7 +95,7 @@ const Generators = (() => {
     const right = third(v);
     const wrong = naive(v) !== right ? naive(v) : ing(v);
     return { q: `${sub} (${v}) ${o}.`, choices: [v, right, wrong], answer: [right],
-      explain: `${sub}는 딱 1명이라 동사에 꼬리를 붙여요. ${why(v)} 그래서 ${right}!`.replace('  ', ' ') };
+      explain: `${sub}${eun(sub)} 딱 1명이라 동사에 꼬리를 붙여요. ${why(v)} 그래서 ${right}!`.replace('  ', ' ') };
   }
 
   const GENS = { 'linear-eq': linearEq, 'third-person': thirdPerson };
