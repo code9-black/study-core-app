@@ -1,0 +1,29 @@
+{
+  "subject": "english",
+  "concepts": [
+    {
+      "id": "en-present-simple",
+      "subject": "english",
+      "grade": "중1",
+      "unit": "시제",
+      "title": "현재시제 (Present Simple)",
+      "summary": "반복되는 습관, 변하지 않는 사실, 일반적인 진리를 말할 때 쓴다.",
+      "rule": "주어가 3인칭 단수(he, she, it, Tom 등)이면 동사 끝에 -s / -es를 붙인다.",
+      "pattern": [
+        { "label": "긍정", "form": "주어 + 동사원형(-s/-es)" },
+        { "label": "부정", "form": "주어 + don't / doesn't + 동사원형" },
+        { "label": "의문", "form": "Do / Does + 주어 + 동사원형 ~?" }
+      ],
+      "examples": [
+        { "type": "positive", "en": "She plays tennis every Sunday.", "ko": "그녀는 일요일마다 테니스를 친다.", "highlight": "plays" },
+        { "type": "negative", "en": "He doesn't like carrots.", "ko": "그는 당근을 좋아하지 않는다.", "highlight": "doesn't like" },
+        { "type": "question", "en": "Does your brother live in Seoul?", "ko": "네 형은 서울에 사니?", "highlight": "Does" }
+      ],
+      "compare": [
+        { "point": "doesn't 뒤에는 동사원형", "detail": "He doesn't likes (X) → He doesn't like (O). -s는 doesn't가 이미 가져갔다." },
+        { "point": "현재시제 vs 현재진행", "detail": "I read books. (평소 습관) / I am reading a book. (지금 이 순간)" },
+        { "point": "-es 붙는 경우", "detail": "-s, -sh, -ch, -x, -o로 끝나면 -es: watches, goes / 자음+y는 y→ies: study → studies" }
+      ]
+    }
+  ]
+}

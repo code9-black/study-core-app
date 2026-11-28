@@ -1,0 +1,37 @@
+{
+  "subject": "history",
+  "concepts": [
+    {
+      "id": "hist-gojoseon",
+      "subject": "history",
+      "grade": "중1",
+      "unit": "선사 시대와 고대 국가",
+      "title": "고조선",
+      "summary": "청동기 문화를 바탕으로 세워진 우리 역사 최초의 국가",
+      "period": "기원전 2333년(건국 기록) ~ 기원전 108년",
+      "timeline": [
+        { "year": "기원전 2333년", "event": "단군왕검이 고조선 건국 (『삼국유사』 기록)" },
+        { "year": "기원전 194년", "event": "위만이 준왕을 몰아내고 왕이 됨 (위만 조선)" },
+        { "year": "기원전 108년", "event": "한 무제의 공격으로 왕검성 함락, 멸망" }
+      ],
+      "causality": [
+        { "id": "c1", "label": "청동기 보급·농경 발달", "kind": "cause" },
+        { "id": "c2", "label": "잉여 생산물·계급 발생", "kind": "cause" },
+        { "id": "e1", "label": "고조선 건국", "kind": "event" },
+        { "id": "e2", "label": "위만 집권, 철기 본격 수용", "kind": "event" },
+        { "id": "e3", "label": "중계 무역으로 성장, 한과 대립", "kind": "event" },
+        { "id": "r1", "label": "한 무제 침입 → 멸망", "kind": "result" },
+        { "id": "r2", "label": "한 군현 설치, 여러 나라 등장", "kind": "result" }
+      ],
+      "links": [
+        { "from": "c1", "to": "c2" },
+        { "from": "c2", "to": "e1" },
+        { "from": "e1", "to": "e2" },
+        { "from": "e2", "to": "e3" },
+        { "from": "e3", "to": "r1" },
+        { "from": "r1", "to": "r2" }
+      ],
+      "keywords": ["단군왕검", "제정일치", "8조법", "비파형 동검", "고인돌", "미송리식 토기", "위만", "왕검성"]
+    }
+  ]
+}
