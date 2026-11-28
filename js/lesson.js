@@ -5,6 +5,7 @@
 const Lesson = (() => {
   const PASS = 3;
   const BREAK_EVERY = 3;
+  const DRILL_N = 6; // 연습 라운드에서 한 개념당 문제 수
   const STEP_NAMES = ['핵심', '따라하기', '직접 풀기', '도전', '떠올리기'];
   const RULE_LABEL = { math: '오늘의 공식', english: '오늘의 문법', korean_history: '오늘의 흐름', world_history: '오늘의 흐름' };
   const PRAISE = ['정답!', '맞았어요!', '좋아요, 정답!', '바로 그거예요!'];
@@ -39,6 +40,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
   const flat = (v) => String(v ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const typeOf = (item) => item.type || (item.choices ? 'choice' : 'input');
 
+  const sample = (arr, n) => shuffle(arr).slice(0, n);
   function shuffle(a) {
     const b = [...a];
     for (let i = b.length - 1; i > 0; i--) {
@@ -57,7 +59,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
     const s = {
       level: gen ? StudyEngine.level(card.id) : 0,
       reached: gen ? StudyEngine.level(card.id) : 0,
-      step: mode === 'review' ? 3 : 1, shown: 1, view: 'q', idx: 0, cur: null, ui: {},
+      step: mode === 'learn' ? 1 : 3, shown: 1, view: 'q', idx: 0, cur: null, ui: {},
       streak: 0, wrongs: 0, answered: 0, correct: 0, hint: false, draft: '', given: '', result: null,
       clean: true, earned: { pass: false, challenge: false, recall: false },
       ch: null, recall: null, finished: false, passRec: null, startedAt: Date.now(), lastKey: '',
@@ -104,6 +106,11 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
       render();
     }
     if (gen && s.level > 0) pool = Generators.make(gen, s.level, 8, new Set(), card).items;
+    // 연습 라운드(drill): 이미 배운 개념을 바로 문제로. 생성기 문제를 섞어서 새 문제 위주로.
+    if (mode === 'drill') {
+      const fresh = gen ? Generators.make(gen, s.level, 8, new Set(base.map(Generators.key)), card).items : [];
+      pool = fresh.length ? (s.level === 0 ? shuffle([...fresh, ...sample(base, 2)]) : fresh) : shuffle(base);
+    }
 
     const isRight = (item, v) => (item.answer || []).some((a) => norm(a) === norm(v));
 
@@ -314,7 +321,8 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
 
       shell(`
         ${stageHeader()}
-        <p class="eyebrow">${s.step === 4 ? '도전 문제' : esc(card.practice_prompt || '확인 문제')}</p>
+        <p class="eyebrow">${s.step === 4 ? '도전 문제' : mode === 'drill' ? `연습 라운드 · ${esc(card.title)}` : esc(card.practice_prompt || '확인 문제')}</p>
+        ${mode === 'drill' && card.practice_prompt ? `<p class="small muted drill-prompt">${esc(card.practice_prompt)}</p>` : ''}
         <div class="question ${t === 'input' && card.subject === 'math' ? 'big' : ''}">${rich(item.q)}</div>
         ${item.figure ? '<div class="q-figure figure-box"></div>' : ''}
         ${s.hint && !answered ? `<div class="hint"><span class="signal-tag">힌트</span>${rich(item.hint || card.rule_card.rule)}</div>` : ''}
@@ -372,7 +380,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
         : t === 'point' ? `(${s.ui.pt.join(', ')})` : s.given;
       s.answered++; s.view = 'fb'; s.result = ok;
       if (ok) s.correct++;
-      StudyEngine.recordAnswer(card.id, item.id, ok, given);
+      StudyEngine.recordAnswer(card.id, item.id, ok, given, card.subject);
       if (s.step === 4) {
         if (ok) s.ch.solved++;
       } else if (ok) {
@@ -385,7 +393,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
 
     function advancePractice() {
       if (s.streak >= PASS) {
-        if (!s.earned.pass) {
+        if (!s.earned.pass && mode !== 'drill') {
           s.passRec = StudyEngine.markPassed(card.id, s.clean);
           s.earned.pass = true;
         }
@@ -397,6 +405,8 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
         }
         return goChallenge();
       }
+      // 연습 라운드는 6문제마다 다른 개념으로 (섞어 풀기)
+      if (mode === 'drill' && s.answered >= DRILL_N) return onNext();
       if (!s.result && s.wrongs % BREAK_EVERY === 0) {
         s.view = 'break';
         return render();
@@ -406,6 +416,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
     }
 
     function goChallenge() {
+      if (mode === 'drill') return onNext();
       if (mode === 'learn' && card.challenge?.length) {
         s.step = 4;
         s.ch = { queue: card.challenge.map((it) => ({ it, retried: false })), total: card.challenge.length, solved: 0, failed: false };

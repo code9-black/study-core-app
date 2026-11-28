@@ -22,7 +22,10 @@ const StudyEngine = (() => {
   const card = (id) =>
     (db.cards[id] ||= { status: 'new', attempts: 0, correct: 0, reviewCount: 0, due: null, passedAt: null, wrongLog: [] });
 
-  function recordAnswer(id, qid, ok, given) {
+  // 과목별 하루 기록: 공부한 시간(초) · 푼 문제 · 맞힌 문제
+  const subj = (subject) => ((day().subj ||= {})[subject] ||= { sec: 0, answered: 0, correct: 0 });
+
+  function recordAnswer(id, qid, ok, given, subject) {
     const c = card(id);
     c.attempts++;
     if (ok) c.correct++;
@@ -31,8 +34,22 @@ const StudyEngine = (() => {
     const d = day();
     d.answered++;
     if (ok) d.correct++;
+    if (subject) {
+      const sj = subj(subject);
+      sj.answered++;
+      if (ok) sj.correct++;
+    }
     save();
   }
+
+  // 공부 시간: 화면을 보고 있는 동안 1초씩 더한다 (자주 저장하지 않도록 5초마다 저장)
+  let unsaved = 0;
+  function addTime(subject, sec = 1) {
+    subj(subject).sec += sec;
+    unsaved += sec;
+    if (unsaved >= 5) { save(); unsaved = 0; }
+  }
+  const subjectToday = (subject) => ({ sec: 0, answered: 0, correct: 0, ...(db.days[dayKey()]?.subj?.[subject] || {}) });
 
   // clean: 이번 세션에서 한 번도 안 틀렸는지
   function markPassed(id, clean) {
@@ -93,5 +110,8 @@ const StudyEngine = (() => {
 
   const today = () => ({ ...(db.days[dayKey()] || { answered: 0, correct: 0, passed: 0 }), goal: DAILY_GOAL });
 
-  return { recordAnswer, markPassed, setStars, stars, level, setLevel, saveRecall, status, streak, week, today };
+  return {
+    recordAnswer, markPassed, setStars, stars, level, setLevel, saveRecall, status, streak, week, today,
+    addTime, subjectToday, flush: () => { save(); unsaved = 0; },
+  };
 })();

@@ -62,26 +62,150 @@ function itemHtml(c, kind) {
 
 function bindGo() {
   app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+  app.querySelectorAll('[data-session]').forEach((b) => b.addEventListener('click', () => startSession(b.dataset.session)));
+}
+
+// ---------- 과목별 10분 학습 ----------
+// 시간이 다 될 때까지 자동으로 이어진다: 복습 → 배울 개념 → 연습 라운드(그 과목 개념 섞어 풀기)
+const SESSION_SEC = 10 * 60;
+let session = null; // { subject, baseSec, baseAnswered, baseCorrect, last }
+let lastSession = null;
+let activeSubject = null; // 지금 학습 화면의 과목 (공부 시간 기록용)
+const sessionBar = document.getElementById('session-bar');
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`;
+const elapsedOf = (sess) => StudyEngine.subjectToday(sess.subject).sec - sess.baseSec;
+
+function startSession(subject) {
+  const t = StudyEngine.subjectToday(subject);
+  session = { subject, baseSec: t.sec, baseAnswered: t.answered, baseCorrect: t.correct, last: null };
+  sessionNext();
+}
+
+function sessionPick() {
+  const list = concepts.filter((c) => c.subject === session.subject && isPractice(c));
+  const by = (st) => list.filter((c) => StudyEngine.status(c.id) === st);
+  const due = by('due').find((c) => c.id !== session.last);
+  if (due) return { c: due, mode: 'review' };
+  const learn = [...by('learning'), ...by('new')].find((c) => c.id !== session.last);
+  if (learn) return { c: learn, mode: 'learn' };
+  const others = list.filter((c) => c.id !== session.last);
+  const pool = others.length ? others : list;
+  return { c: pool[Math.floor(Math.random() * pool.length)], mode: 'drill' };
+}
+
+function sessionNext() {
+  if (!session) return go('#/');
+  if (elapsedOf(session) >= SESSION_SEC) return endSession();
+  const { c, mode } = sessionPick();
+  session.last = c.id;
+  const hash = `#/c/${c.id}/${mode}`;
+  if (location.hash === hash) route(); else go(hash);
+}
+
+function endSession() {
+  if (!session) return go('#/');
+  StudyEngine.flush();
+  lastSession = session;
+  session = null;
+  updateBar();
+  go('#/done');
+}
+
+function updateBar() {
+  if (!session) {
+    sessionBar.hidden = true;
+    document.body.classList.remove('has-session');
+    return;
+  }
+  const el = elapsedOf(session);
+  const s = SUBJECTS[session.subject];
+  const over = el >= SESSION_SEC;
+  sessionBar.hidden = false;
+  document.body.classList.add('has-session');
+  sessionBar.style.setProperty('--c', s.color);
+  sessionBar.innerHTML = `
+    <div class="sb-inner">
+      <span class="sb-name">${s.name} 10분 학습</span>
+      <span class="sb-time">${over ? '10분 완료!' : `${mmss(SESSION_SEC - el)} 남음`}</span>
+      <button class="sb-end" type="button">${over ? '마무리 ▶' : '그만하기'}</button>
+    </div>
+    <div class="sb-track"><i style="width:${Math.min(100, (el / SESSION_SEC) * 100)}%"></i></div>`;
+  sessionBar.querySelector('.sb-end').onclick = endSession;
+}
+
+// 1초마다: 학습 화면을 보고 있으면 그 과목 시간에 1초 더하기
+setInterval(() => {
+  if (activeSubject && document.visibilityState === 'visible') StudyEngine.addTime(activeSubject, 1);
+  if (session) updateBar();
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') StudyEngine.flush(); });
+
+function viewSessionDone() {
+  const sess = lastSession;
+  if (!sess) return go('#/');
+  const s = SUBJECTS[sess.subject];
+  const t = StudyEngine.subjectToday(sess.subject);
+  const el = t.sec - sess.baseSec;
+  const answered = t.answered - sess.baseAnswered;
+  const correct = t.correct - sess.baseCorrect;
+  const nextSubj = Object.keys(SUBJECTS).find((k) => k !== sess.subject && StudyEngine.subjectToday(k).sec < SESSION_SEC);
+  app.innerHTML = `
+    <div class="done session-done" style="--c:${s.color}">
+      <div class="lv-badge">${s.name}</div>
+      <h1>${el >= SESSION_SEC ? `${s.name} 10분 완료!` : `${s.name} ${Math.max(1, Math.round(el / 60))}분 공부했어요`}</h1>
+      <div class="done-stats">
+        <div><b>${mmss(el)}</b><span>공부 시간</span></div>
+        <div><b>${answered}</b><span>푼 문제</span></div>
+        <div><b>${answered ? Math.round((correct / answered) * 100) : 0}%</b><span>정답률</span></div>
+      </div>
+      <p class="done-note">오늘 ${s.name} 총 ${Math.floor(t.sec / 60)}분 · 오늘 목표 ${subjectsDone()}/${Object.keys(SUBJECTS).length} 과목 완료</p>
+      ${nextSubj ? `<button class="btn soft next-subj" data-session="${nextSubj}" type="button" style="--c:${SUBJECTS[nextSubj].color}">다음은 ${SUBJECTS[nextSubj].name} 10분 어때요?</button>` : '<p class="done-goal">오늘 네 과목 모두 끝! 정말 잘했어요</p>'}
+    </div>
+    <div class="actionbar" style="--c:${s.color}">
+      <button class="btn soft narrow" data-go="#/" type="button">홈</button>
+      <button class="btn" data-session="${sess.subject}" type="button">${s.name} 10분 더</button>
+    </div>`;
+  bindGo();
+}
+
+const subjectsDone = () => Object.keys(SUBJECTS).filter((k) => StudyEngine.subjectToday(k).sec >= SESSION_SEC).length;
+
+function goalRows() {
+  return Object.entries(SUBJECTS).map(([k, s]) => {
+    const sec = StudyEngine.subjectToday(k).sec;
+    const done = sec >= SESSION_SEC;
+    return `
+      <div class="goal-row" style="--c:${s.color}">
+        <span class="mark">${s.mark}</span>
+        <div class="goal-mid">
+          <div class="goal-top"><b>${s.name}</b><span class="muted">${done ? '완료 ✓' : `${Math.floor(sec / 60)}분 / 10분`}</span></div>
+          <span class="bar"><i style="width:${Math.min(100, (sec / SESSION_SEC) * 100)}%"></i></span>
+        </div>
+        <button class="btn goal-btn ${done ? 'soft' : ''}" data-session="${k}" type="button">${done ? '더 하기' : '시작'}</button>
+      </div>`;
+  }).join('');
 }
 
 // ---------- 홈 ----------
 function viewHome() {
   backTo = '#/';
-  const t = StudyEngine.today();
-  const pct = Math.min(100, Math.round((t.passed / t.goal) * 100));
   const todo = todoList();
   const date = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+  const doneN = subjectsDone();
+  const total = Object.keys(SUBJECTS).length;
 
   app.innerHTML = `
     <header class="hero">
       <p class="muted">${date}</p>
-      <h1>${t.passed >= t.goal ? '오늘 목표 달성!<br>정말 잘했어요' : '오늘도 10분만<br>해볼까요?'}</h1>
+      <h1>${doneN === total ? '오늘 목표 달성!<br>정말 잘했어요' : '오늘은 과목별로<br>10분씩 해볼까요?'}</h1>
     </header>
 
     <section class="card today">
-      <div class="ring" style="--p:${pct}"><span>${t.passed}<small>/${t.goal}</small></span></div>
-      <div class="today-text"><b>오늘의 목표</b><span class="muted">개념 ${t.goal}개 통과하기</span></div>
-      <div class="streak-num"><b>${StudyEngine.streak()}</b><span>일 연속</span></div>
+      <div class="today-head">
+        <div><b>오늘의 목표</b><span class="muted"> · 과목별 10분 (${doneN}/${total} 완료)</span></div>
+        <div class="streak-num"><b>${StudyEngine.streak()}</b><span>일 연속</span></div>
+      </div>
+      <div class="goals">${goalRows()}</div>
       <div class="week">${StudyEngine.week().map((w) => `
         <span class="${w.active ? 'on' : ''} ${w.today ? 'today' : ''}"><i></i>${w.label}</span>`).join('')}</div>
     </section>
@@ -210,15 +334,23 @@ function viewSubject(key) {
     <div class="page-head"><button class="icon-btn" data-go="#/" type="button" aria-label="홈으로">←</button></div>
     <p class="eyebrow" style="color:${s.color}">과목</p>
     <h1>${s.name}</h1>
+    <div class="card subject-session" style="--c:${s.color}">
+      <div><b>오늘 ${s.name}</b> <span class="muted">${Math.floor(StudyEngine.subjectToday(key).sec / 60)}분 / 10분</span>
+        <span class="bar"><i style="width:${Math.min(100, (StudyEngine.subjectToday(key).sec / SESSION_SEC) * 100)}%"></i></span></div>
+      <button class="btn" data-session="${key}" type="button">10분 학습 시작</button>
+    </div>
     ${groups || '<p class="muted">아직 등록된 개념이 없어요.</p>'}`;
   bindGo();
 }
 
 // ---------- 개념 학습 ----------
-function viewConcept(id) {
+function viewConcept(id, modeOverride) {
   const c = byId(id);
   if (!c) return go('#/');
   const s = SUBJECTS[c.subject];
+  // 10분 학습 중 다른 과목을 열면 학습은 끝낸다
+  if (session && session.subject !== c.subject) endSession();
+  activeSubject = c.subject;
   if (!s || !isPractice(c)) {
     app.innerHTML = `
       <div class="page-head"><button class="icon-btn" data-go="${backTo}" type="button" aria-label="뒤로">←</button></div>
@@ -227,12 +359,13 @@ function viewConcept(id) {
     return;
   }
   Lesson.start(c, app, {
-    mode: StudyEngine.status(id) === 'due' ? 'review' : 'learn',
+    mode: ['learn', 'review', 'drill'].includes(modeOverride) ? modeOverride : StudyEngine.status(id) === 'due' ? 'review' : 'learn',
     color: s.color,
     findCard: byId,
     openCard: (next) => go(`#/c/${next}`),
-    onExit: () => go(backTo),
+    onExit: () => (session ? endSession() : go(backTo)),
     onNext: () => {
+      if (session) return sessionNext(); // 10분 학습: 시간이 남았으면 자동으로 다음 것
       const next = todoList().find((x) => x.c.id !== id);
       go(next ? `#/c/${next.c.id}` : '#/');
     },
@@ -240,11 +373,15 @@ function viewConcept(id) {
 }
 
 function route() {
-  const [, view, arg] = (location.hash || '#/').split('/');
+  const [, view, arg, extra] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
+  activeSubject = null;
+  if (view === 'c') return viewConcept(decodeURIComponent(arg || ''), extra);
+  // 학습 화면을 떠나 다른 화면으로 가면 10분 학습은 끝 (결과 화면 제외)
+  if (session && view !== 'done') endSession();
+  if (view === 'done') return viewSessionDone();
   if (view === 'ai') return viewAI();
   if (view === 's') return viewSubject(arg);
-  if (view === 'c') return viewConcept(decodeURIComponent(arg || ''));
   viewHome();
 }
 
