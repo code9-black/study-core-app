@@ -547,7 +547,18 @@ h2 { font-size: 1.05rem; margin: 28px 0 12px; }
 .star-labels span.on { color: var(--text); font-weight: 700; }
 
 /* ===== 난이도 버튼 ===== */
-.levels { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: 12px; background: var(--surface-2); }
+.level-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.lv-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.levels { display: flex; flex: 1; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+.levels .lv { flex: 1; }
+.levelup { text-align: center; padding-top: 30px; }
+.lv-badge { display: inline-block; padding: 6px 16px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 800; margin-bottom: 16px; animation: pop 0.45s ease both; }
+.lv-path { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 22px; }
+.lv-path span { padding: 6px 12px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: 0.9rem; }
+.lv-path span.done { background: var(--ok-bg); color: var(--ok); }
+.lv-path span.next { background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); outline: 2px solid var(--c); }
+.lv-path i { color: var(--muted); font-style: normal; }
+.lv-reached { margin: 4px 0 0; font-size: 0.92rem; }
 .lv {
   border: 0;
   background: transparent;

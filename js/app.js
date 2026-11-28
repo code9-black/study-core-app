@@ -18,9 +18,10 @@ const isPractice = (c) => Array.isArray(c.practice_q) && c.practice_q.length > 0
 const go = (hash) => { location.hash = hash; };
 
 async function loadData() {
-  const manifest = await fetch('data/manifest.json').then((r) => r.json());
+  // no-cache: 문제를 고쳐 올리면 폰도 바로 새 자료를 받도록 (바뀌지 않았으면 서버가 304로 짧게 답함)
+  const manifest = await fetch('data/manifest.json', { cache: 'no-cache' }).then((r) => r.json());
   const files = await Promise.all(
-    manifest.files.map((f) => fetch(f).then((r) => {
+    manifest.files.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => {
       if (!r.ok) throw new Error(`${f} (${r.status})`);
       return r.json();
     }))

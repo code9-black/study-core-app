@@ -195,7 +195,7 @@ const Generators = (() => {
   const jo = (word, withFinal, withoutFinal) => {
     const ch = String(word).trim().slice(-1);
     const code = ch.charCodeAt(0) - 0xac00;
-    if (code < 0 || code > 11171) return /[0136789lmnrLMNR]$/.test(ch) ? withFinal : withoutFinal;
+    if (code < 0 || code > 11171) return /[013678lmnrLMNR]$/.test(ch) ? withFinal : withoutFinal;
     return code % 28 ? withFinal : withoutFinal;
   };
 
@@ -319,6 +319,164 @@ const Generators = (() => {
     },
   };
 
+  // ---------- 수학: 정비례 y = ax의 그래프 ----------
+  const coef = (a) => (a === 1 ? '' : a === -1 ? '-' : String(a));
+  const eqTex = (a) => `$y = ${coef(a)}x$`;
+  const par = (n) => (n < 0 ? `(${n})` : String(n));
+  const nonzero = (arr) => arr.filter((v) => v !== 0);
+  function eqChoices(a, extra = []) {
+    // 헷갈리기 쉬운 것(부호 반대, 하나 차이, 두 배)부터, 모자라면 작은 수로 채운다 → 보기는 항상 4개
+    const near = [...new Set([-a, a + 1, a - 1, 2 * a, ...extra])].filter((v) => v !== 0 && v !== a);
+    const fill = [1, -1, 2, -2, 3, -3, 4, -4].filter((v) => v !== a && !near.includes(v));
+    return shuffle([a, ...sample(near, 3), ...fill].slice(0, 4)).map(eqTex);
+  }
+
+  function proportion(level) {
+    const kind = pick([['value', 'pickEq'], ['value', 'pickEq', 'point', 'point'], ['compare', 'through', 'point']][level]);
+    if (kind === 'value') {
+      const a = level === 0 ? rnd(2, 5) : pick([-5, -4, -3, -2, 2, 3, 4, 5]);
+      const x = level === 0 ? rnd(1, 4) : pick([-3, -2, -1, 1, 2, 3]);
+      return {
+        q: `${eqTex(a)} 에서 $x = ${x}$ 일 때 $y$ 의 값은?`, answer: [String(a * x)], inputmode: level ? 'text' : 'decimal',
+        hint: `$x$ 자리에 ${x}${jo(String(x), '을', '를')} 넣어요.`,
+        explain: `$y = ${a} \\times ${par(x)} = ${a * x}$`,
+      };
+    }
+    if (kind === 'pickEq') {
+      const a = level === 0 ? rnd(1, 4) : pick([-4, -3, -2, -1]);
+      const px = Math.abs(2 * a) <= 4 && Math.random() < 0.5 ? 2 : 1;
+      const py = a * px;
+      return {
+        q: '이 그래프의 식은?', figure: { type: 'graph', functions: [{ fn: `${a}*x` }], points: [{ at: [px, py], label: `(${px}, ${py})` }] },
+        choices: eqChoices(a), answer: [eqTex(a)],
+        hint: '그래프 위의 점에서 $x$와 $y$를 읽어 봐요.',
+        explain: `$x = ${px}$ 일 때 $y = ${py}$ 이니까 $a = ${py} \\div ${px} = ${a}$. 식은 ${eqTex(a)}${a < 0 ? ' (오른쪽 아래로 내려가니까 $a$ 는 음수)' : ''}`,
+      };
+    }
+    if (kind === 'point') {
+      let a;
+      let x;
+      do { a = pick(level === 1 ? [-3, -2, -1, 1, 2, 3] : [-3, -2, 2, 3]); x = pick(level === 1 ? [-2, -1, 1, 2] : [-2, -1]); } while (Math.abs(a * x) > 4);
+      return {
+        type: 'point', q: `${eqTex(a)}의 그래프 위의 점 중에서 $x = ${x}$ 인 점을 찍어 보세요.`, graph: {}, point: [x, a * x],
+        hint: `$x$ 자리에 ${x}${jo(String(x), '을', '를')} 넣어 $y$ 를 구해요.`,
+        explain: `$y = ${a} \\times ${par(x)} = ${a * x}$ 이니까 점 $(${x}, ${a * x})$`,
+      };
+    }
+    if (kind === 'compare') {
+      const negative = Math.random() < 0.5;
+      const [p, q] = sample([1, 2, 3], 2).map((v) => (negative ? -v : v));
+      const bigger = p > q ? '①' : '②';
+      return {
+        q: '①, ②는 모두 정비례 $y = ax$ 의 그래프예요. $a$ 의 값이 더 큰 것은?',
+        figure: { type: 'graph', functions: [{ fn: `${p}*x`, label: '①', color: '#0f9a82' }, { fn: `${q}*x`, label: '②', color: '#cf643b' }] },
+        choices: ['①', '②', '같다', '알 수 없다'], answer: [bigger],
+        hint: '$x = 1$ 일 때의 $y$ 값이 바로 $a$ 예요.',
+        explain: `$x = 1$ 일 때 ①은 $y = ${p}$, ②는 $y = ${q}$. 그래서 ${bigger}의 $a$ 가 더 커요.${negative ? ' $a$ 가 음수일 때는 더 가파른 쪽이 오히려 더 작아요!' : ''}`,
+      };
+    }
+    // through: 점 (k, m)을 지나는 정비례 그래프의 식
+    let a;
+    let k;
+    do { a = pick(nonzero([-3, -2, -1, 1, 2, 3])); k = pick([-2, -1, 1, 2, 3]); } while (Math.abs(a * k) > 9 || k === 1);
+    const m = a * k;
+    return {
+      q: `점 $(${k}, ${m})$ 를 지나는 정비례 그래프의 식은?`.replace(' 를 ', ` ${jo(String(m), '을', '를')} `),
+      choices: eqChoices(a, [m]), answer: [eqTex(a)],
+      hint: '$y = ax$ 에 점의 $x$, $y$ 를 넣어 $a$ 를 구해요.',
+      explain: `$y = ax$ 에 $x = ${k}$, $y = ${m}$ 을 넣으면 $${m} = a \\times ${par(k)}$, 그래서 $a = ${a}$. 식은 ${eqTex(a)}`.replace(`$y = ${m}$ 을`, `$y = ${m}$ ${jo(String(m), '을', '를')}`),
+    };
+  }
+
+  // ---------- 수학: 평면도형의 넓이 ----------
+  const cm2 = (n) => [String(n), `${n}cm²`, `${n}cm2`, `${n}㎠`];
+  const piTex = (n) => `$${n === 1 ? '' : n}\\pi$ cm²`;
+  const lab = (text, x, y) => ({ label: text, at: [x, y] });
+  const rectFig = (w, h, filled = true) => ({
+    type: 'geometry', box: [-1, h + 1.2, w + 1.9, -1.2],
+    shapes: [{ polygon: [[0, 0], [w, 0], [w, h], [0, h]], fill: filled }, lab(`${w} cm`, w / 2, -0.55), lab(`${h} cm`, w + 0.85, h / 2)],
+  });
+  const circleFig = (r, diameter) => ({
+    type: 'geometry', box: [-r - 0.7, r + 0.7, r + 0.7, -r - 0.7],
+    shapes: [{ circle: [0, 0], r }, { segment: diameter ? [[-r, 0], [r, 0]] : [[0, 0], [r, 0]] }, { dot: [0, 0] },
+      lab(`${diameter ? 2 * r : r} cm`, diameter ? -r / 2 : r / 2, Math.max(0.4, r * 0.12))],
+  });
+
+  function planeArea(level) {
+    const kind = pick([['rect', 'square', 'rightTri'], ['tri', 'circle', 'rightTri'], ['diameter', 'sector', 'triInRect']][level]);
+    if (kind === 'rect') {
+      const w = rnd(3, 8), h = rnd(2, 6);
+      return { q: '직사각형의 넓이는 몇 cm²일까요?', figure: rectFig(w, h), answer: cm2(w * h), suffix: 'cm²', hint: '가로 × 세로',
+        explain: `가로 × 세로 = $${w} \\times ${h} = ${w * h}$, 그래서 ${w * h} cm²예요.` };
+    }
+    if (kind === 'square') {
+      const n = rnd(2, 6);
+      const f = rectFig(n, n);
+      f.shapes = [f.shapes[0], { right: [[n, 0], [0, 0], [0, n]] }, f.shapes[1]];
+      return { q: '정사각형의 넓이는 몇 cm²일까요?', figure: f, answer: cm2(n * n), suffix: 'cm²', hint: '정사각형은 가로와 세로가 같아요.',
+        explain: `가로와 세로가 모두 ${n} cm. $${n} \\times ${n} = ${n * n}$, 그래서 ${n * n} cm²예요.` };
+    }
+    if (kind === 'rightTri') {
+      let b;
+      let h;
+      do { b = rnd(2, 8); h = rnd(2, 6); } while ((b * h) % 2);
+      return {
+        q: '직각삼각형의 넓이는 몇 cm²일까요?', suffix: 'cm²', answer: cm2((b * h) / 2), hint: '밑변 × 높이 ÷ 2',
+        figure: { type: 'geometry', box: [-1.2, h + 0.8, b + 0.8, -1.1],
+          shapes: [{ polygon: [[0, 0], [b, 0], [0, h]] }, { right: [[b, 0], [0, 0], [0, h]] }, lab(`${b} cm`, b / 2, -0.55), lab(`${h} cm`, -0.6, h / 2)] },
+        explain: `직각을 낀 두 변이 밑변과 높이예요. $${b} \\times ${h} = ${b * h}$, 반쪽이니까 $${b * h} \\div 2 = ${(b * h) / 2}$. 그래서 ${(b * h) / 2} cm²예요.`,
+      };
+    }
+    if (kind === 'tri' || kind === 'triInRect') {
+      let b;
+      let h;
+      do { b = rnd(4, 8); h = rnd(2, 6); } while ((b * h) % 2);
+      const apex = rnd(1, b - 1);
+      const inRect = kind === 'triInRect';
+      const shapes = inRect
+        ? [{ polygon: [[0, 0], [b, 0], [b, h], [0, h]], fill: false }, { polygon: [[0, 0], [b, 0], [apex, h]] }, lab(`${b} cm`, b / 2, -0.55), lab(`${h} cm`, b + 0.85, h / 2)]
+        : [{ polygon: [[0, 0], [b, 0], [apex, h]] }, { segment: [[apex, h], [apex, 0]], dash: true }, { right: [[b, 0], [apex, 0], [apex, h]] },
+          lab(`${b} cm`, b / 2, -0.55), lab(`${h} cm`, apex + 0.6, h / 2)];
+      return {
+        q: inRect ? '직사각형 안에 색칠한 삼각형의 넓이는 몇 cm²일까요?' : '삼각형의 넓이는 몇 cm²일까요?', suffix: 'cm²', answer: cm2((b * h) / 2),
+        hint: inRect ? '삼각형의 높이는 직사각형의 세로와 같아요.' : '밑변 × 높이 ÷ 2',
+        figure: { type: 'geometry', box: [-0.9, h + 1.0, b + (inRect ? 1.9 : 1.0), -1.1], shapes },
+        explain: `${inRect ? `밑변은 ${b}, 높이는 직사각형의 세로와 같은 ${h}. ` : ''}$${b} \\times ${h} \\div 2 = ${(b * h) / 2}$, 그래서 ${(b * h) / 2} cm²예요.`,
+      };
+    }
+    if (kind === 'circle' || kind === 'diameter') {
+      const r = rnd(2, 6);
+      const d = 2 * r;
+      // 오답 후보: 둘레와 헷갈림(2r), π 빠뜨림, 지름을 그대로 넣음(d²) 등. 겹치면 다음 후보로 채운다.
+      const cands = kind === 'circle' ? [piTex(2 * r), `$${r * r}$ cm²`, piTex(r), piTex(2 * r * r)] : [piTex(d * d), piTex(d), piTex(2 * r * r), piTex(r)];
+      const choices = [piTex(r * r)];
+      cands.forEach((c) => { if (choices.length < 4 && !choices.includes(c)) choices.push(c); });
+      return {
+        q: kind === 'circle' ? '원의 넓이는?' : `지름이 ${d} cm인 원의 넓이는?`, figure: circleFig(r, kind === 'diameter'),
+        choices: shuffle(choices), answer: [piTex(r * r)], hint: kind === 'circle' ? '$\\pi$ × 반지름 × 반지름' : '지름을 2로 나누면 반지름!',
+        explain: kind === 'circle'
+          ? `$\\pi \\times ${r} \\times ${r} = ${r * r}\\pi$. $${2 * r}\\pi$는 원의 둘레($2 \\times \\pi \\times ${r}$)와 헷갈린 거예요.`
+          : `지름이 ${d}이면 반지름은 ${r}! $\\pi \\times ${r} \\times ${r} = ${r * r}\\pi$. $${d * d}\\pi$는 지름을 그대로 넣은 실수예요.`,
+      };
+    }
+    // sector: 4분의 1 원 또는 반원 (반지름은 짝수라 답이 자연수)
+    const r = pick([2, 4, 6]);
+    const half = Math.random() < 0.4;
+    const full = r * r;
+    const right = half ? full / 2 : full / 4;
+    const choices = [];
+    [right, full, half ? full / 4 : full / 2, 2 * r, r, 3 * r].forEach((v) => { if (choices.length < 4 && v > 0 && !choices.includes(v)) choices.push(v); });
+    choices.forEach((v, i) => { choices[i] = piTex(v); });
+    return {
+      q: `반지름 ${r} cm인 원을 ${half ? '반으로 나눈 반원' : '4등분한 부채꼴'}의 넓이는?`,
+      figure: { type: 'geometry', box: [-r - 0.6, r + 0.6, r + 0.6, -r - 0.6],
+        shapes: [{ circle: [0, 0], r, fill: false, dash: true }, { sector: [0, 0], r, from: 0, to: half ? 180 : 90 },
+          ...(half ? [] : [{ right: [[r, 0], [0, 0], [0, r]] }]), lab(`${r} cm`, r / 2, -0.45)] },
+      choices: shuffle(choices), answer: [piTex(right)], hint: '원 전체의 넓이부터 구해요.',
+      explain: `원 전체는 $\\pi \\times ${r} \\times ${r} = ${full}\\pi$. 그중 ${half ? '2분의 1' : '4분의 1'}이니까 $${full}\\pi \\div ${half ? 2 : 4} = ${right}\\pi$예요.`,
+    };
+  }
+
   const RECIPES = [
     [(c) => H.tableChoice(c), (c) => H.pairChoice(c), (c) => H.order(c, 3)],
     [(c) => H.tableMatch(c, 3), (c) => H.pairMatch(c, 3), (c) => H.gap(c), (c) => H.order(c, 4)],
@@ -333,7 +491,10 @@ const Generators = (() => {
     return H.order(card, 3);
   }
 
-  const GENS = { 'linear-eq': linearEq, 'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo };
+  const GENS = {
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea,
+    'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
+  };
 
   // 같은 문제인지 판단하는 열쇠: 문장이 같아도 순서·짝·정답이 다르면 다른 문제
   const key = (q) => `${q.q}|${JSON.stringify(q.items || q.pairs || q.answer || [])}`;

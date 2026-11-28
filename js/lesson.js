@@ -56,6 +56,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
     let pool = [...base];
     const s = {
       level: gen ? StudyEngine.level(card.id) : 0,
+      reached: gen ? StudyEngine.level(card.id) : 0,
       step: mode === 'review' ? 3 : 1, shown: 1, view: 'q', idx: 0, cur: null, ui: {},
       streak: 0, wrongs: 0, answered: 0, correct: 0, hint: false, draft: '', given: '', result: null,
       clean: true, earned: { pass: false, challenge: false, recall: false },
@@ -152,7 +153,25 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
       if (s.step === 2) return renderWorked();
       if (s.step === 5) return renderRecall();
       if (s.view === 'break') return renderBreak();
+      if (s.view === 'levelup') return renderLevelUp();
       renderQuestion();
+    }
+
+    // ---------- 레벨 업: 한 단계 통과하면 다음 난이도로 ----------
+    function renderLevelUp() {
+      const L = Generators.LEVELS;
+      const next = L[s.level + 1];
+      shell(`
+        <div class="levelup">
+          <div class="lv-badge">${L[s.level]} 통과!</div>
+          <h1>레벨 업!<br>${next} 문제에 도전할까요?</h1>
+          <p class="muted">${s.level === 0 ? '조금 더 생각해야 하는 문제가 나와요. 여기서도 3문제 연속이면 통과!' : '가장 어려운 단계예요. 여기까지 오면 정말 잘하는 거예요!'}</p>
+          <div class="lv-path">${L.map((n, i) => `<span class="${i <= s.level ? 'done' : ''} ${i === s.level + 1 ? 'next' : ''}">${n}</span>`).join('<i>→</i>')}</div>
+        </div>`,
+        `<button class="btn soft narrow" data-act="finish" type="button">마무리</button>
+         <button class="btn" data-act="up" type="button">${next}으로 올라가기 ▲</button>`);
+      on('up', () => { s.streak = 0; setLevel(s.level + 1); });
+      on('finish', goChallenge);
     }
 
     // ---------- ① 핵심 ----------
@@ -268,8 +287,9 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
           <div class="dots">${Array.from({ length: s.ch.total }, (_, i) => `<span class="${i < s.ch.solved ? 'on' : ''}"></span>`).join('')}</div>
           <span>도전 문제 · 모두 맞히면 ★ 하나 더</span></div>`;
       }
-      const levels = gen ? `<div class="levels" role="group" aria-label="난이도">${Generators.LEVELS.map((name, i) => `
-        <button class="lv ${i === s.level ? 'on' : ''}" data-level="${i}" type="button">${name}</button>`).join('')}</div>` : '';
+      const levels = gen ? `<div class="level-row"><span class="lv-label">난이도</span>
+        <div class="levels" role="group" aria-label="난이도">${Generators.LEVELS.map((name, i) => `
+        <button class="lv ${i === s.level ? 'on' : ''}" data-level="${i}" type="button">${i > s.level ? '▲ ' : ''}${name}</button>`).join('')}</div></div>` : '';
       return `${levels}<div class="streak">
         <div class="dots">${Array.from({ length: PASS }, (_, i) => `<span class="${i < s.streak ? 'on' : ''}"></span>`).join('')}</div>
         <span>힌트 없이 ${PASS}문제 연속 정답이면 통과</span></div>`;
@@ -365,8 +385,16 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
 
     function advancePractice() {
       if (s.streak >= PASS) {
-        s.passRec = StudyEngine.markPassed(card.id, s.clean);
-        s.earned.pass = true;
+        if (!s.earned.pass) {
+          s.passRec = StudyEngine.markPassed(card.id, s.clean);
+          s.earned.pass = true;
+        }
+        s.reached = Math.max(s.reached, s.level);
+        // 생성기가 있으면 다음 난이도로 이어서 (기본 → 응용 → 도전)
+        if (gen && s.level < 2) {
+          s.view = 'levelup';
+          return render();
+        }
         return goChallenge();
       }
       if (!s.result && s.wrongs % BREAK_EVERY === 0) {
@@ -517,6 +545,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
           <div class="star-labels">${slots.map(([k, label]) => `<span class="${s.earned[k] ? 'on' : ''}">${label}</span>`).join('')}</div>
           <h1>${n === 3 ? '완벽해요!' : '통과!'}</h1>
           <p class="muted">${esc(card.title)}</p>
+          ${gen ? `<p class="lv-reached">도달한 난이도 <b>${Generators.LEVELS[s.reached]}</b>${s.reached < 2 ? ' · 다음엔 한 단계 위에서 시작해 봐요' : ' · 최고 단계!'}</p>` : ''}
           <div class="done-stats">
             <div><b>${s.answered}</b><span>푼 문제</span></div>
             <div><b>${s.answered ? Math.round((s.correct / s.answered) * 100) : 0}%</b><span>정답률</span></div>

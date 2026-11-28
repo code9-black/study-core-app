@@ -190,8 +190,8 @@ function bind() {
 }
 
 (async () => {
-  const manifest = await fetch('data/manifest.json').then((r) => r.json());
-  const files = await Promise.all(manifest.files.map((f) => fetch(f).then((r) => r.json())));
+  const manifest = await fetch('data/manifest.json', { cache: 'no-cache' }).then((r) => r.json());
+  const files = await Promise.all(manifest.files.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json())));
   cards = files.flatMap((f) => f.concepts || []);
   render();
 })();
