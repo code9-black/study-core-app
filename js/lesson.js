@@ -232,9 +232,16 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
           <div class="q-figure point-box"></div>`;
       }
       const im = item.inputmode || (card.subject === 'math' ? 'decimal' : 'text');
-      return `<form class="answer-form"><input class="answer-input ${answered ? (s.result ? 'correct' : 'wrong') : ''}" name="a"
-        autocomplete="off" autocapitalize="off" inputmode="${im}" placeholder="답을 입력하세요"
-        value="${esc(answered ? s.given : s.draft)}" ${answered ? 'disabled' : ''} aria-label="답" /></form>`;
+      // 입력칸 앞뒤 표시: "x = [   ]", "[   ] cm²" (학생이 단위나 x=를 쓸지 헷갈리지 않게)
+      const pre = item.prefix ?? card.answer_prefix;
+      const suf = item.suffix ?? card.answer_suffix;
+      return `<form class="answer-form"><div class="input-row">
+        ${pre ? `<span class="affix">${rich(pre)}</span>` : ''}
+        <input class="answer-input ${answered ? (s.result ? 'correct' : 'wrong') : ''}" name="a"
+          autocomplete="off" autocapitalize="off" inputmode="${im}" placeholder="${pre || suf ? '답' : '답을 입력하세요'}"
+          value="${esc(answered ? s.given : s.draft)}" ${answered ? 'disabled' : ''} aria-label="답" />
+        ${suf ? `<span class="affix">${rich(suf)}</span>` : ''}
+      </div></form>`;
     }
 
     function feedbackHtml(item) {

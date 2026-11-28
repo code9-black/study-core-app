@@ -18,6 +18,9 @@ const Checks = (() => {
     if (m) return m[2] - m[1];
     m = t.match(/^\$(\d+)x\+(\d+)=(-?\d+)\$$/);
     if (m) return (m[3] - m[2]) / m[1];
+    // 양변 이항: ax + b = cx ± d
+    m = t.match(/^\$(\d+)x\+(\d+)=(\d*)x([+-]\d+)\$$/);
+    if (m) return (+m[4] - +m[2]) / (+m[1] - (m[3] === '' ? 1 : +m[3]));
     return null;
   }
 
@@ -51,7 +54,7 @@ const Checks = (() => {
       const lim = (q.graph?.range || 5) - 1;
       if (!Array.isArray(q.point) || q.point.length !== 2) issues.push('정답 점 없음');
       else if (q.point.some((v) => Math.abs(v) > lim)) issues.push('정답 점이 판 밖');
-      const m = plain(q.q).match(/y=(-?\d*)x위의점중에서\$?x=(-?\d+)/);
+      const m = plain(q.q).match(/y=(-?\d*)x\$?(?:의그래프)?위의점중에서\$?x=(-?\d+)/);
       if (m && Array.isArray(q.point)) {
         const a = m[1] === '' ? 1 : m[1] === '-' ? -1 : +m[1];
         if (q.point[0] !== +m[2] || q.point[1] !== a * +m[2]) issues.push(`검산 불일치: 정답 점은 (${+m[2]}, ${a * +m[2]})`);

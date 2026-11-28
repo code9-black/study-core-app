@@ -9,10 +9,15 @@
       "generator": "third-person",
       "title": "일반동사 3인칭 단수",
       "summary": "주어가 나·너가 아닌 딱 1명(1개)이면 동사에 s",
-      "prerequisites": [{ "id": "en-m1-pronoun", "title": "인칭대명사 (I, you, he, she, it)" }],
+      "prerequisites": [
+        {
+          "id": "en-m1-pronoun",
+          "title": "인칭대명사 (I, you, he, she, it)"
+        }
+      ],
       "rule_card": {
-        "rule": "[[He / She / It]] + 동사[[s]]",
-        "signal": "주어가 '나(I)·너(You)'가 아닌 딱 1명(또는 1개)일 때!"
+        "rule": "현재형에서 [[He / She / It]] + 동사[[s]] (또는 es / ies)",
+        "signal": "주어가 '나(I)·너(You)'가 아닌 딱 1명(또는 1개)일 때! (-s · -sh · -ch · -x · -o → es, 자음 + y → ies, have → has)"
       },
       "worked_example": {
         "problem": "She (play) soccer.",
@@ -25,24 +30,380 @@
       },
       "practice_prompt": "괄호 속 동사의 알맞은 모양을 고르세요",
       "practice_q": [
-        { "id": "p1", "q": "He (like) pizza.", "choices": ["like", "likes", "liking"], "answer": ["likes"], "hint": "주어 He는 나·너가 아닌 딱 1명!", "explain": "He는 '나도 너도 아닌 한 사람'이라 동사에 s 꼬리를 붙여요. 그래서 likes!" },
-        { "id": "p2", "q": "She (eat) bread.", "choices": ["eat", "eats", "eating"], "answer": ["eats"], "hint": "She는 몇 명일까?", "explain": "She(그녀 1명)니까 eat에 s를 붙여 eats!" },
-        { "id": "p3", "q": "I (like) apples.", "choices": ["like", "likes", "liking"], "answer": ["like"], "hint": "I는 '나'예요.", "explain": "I는 '나'예요. 나와 너에게는 s를 붙이지 않아요. 그래서 like 그대로!" }
+        {
+          "id": "p1",
+          "q": "He (like) pizza.",
+          "choices": [
+            "like",
+            "likes",
+            "liking",
+            "is likes"
+          ],
+          "answer": [
+            "likes"
+          ],
+          "hint": "주어 He는 나·너가 아닌 딱 1명!",
+          "explain": "He는 '나도 너도 아닌 한 사람'이라 동사에 s 꼬리를 붙여요. 그래서 likes!"
+        },
+        {
+          "id": "p2",
+          "q": "She (eat) bread.",
+          "choices": [
+            "eat",
+            "eats",
+            "eating",
+            "is eats"
+          ],
+          "answer": [
+            "eats"
+          ],
+          "hint": "She는 몇 명일까?",
+          "explain": "She(그녀 1명)니까 eat에 s를 붙여 eats!"
+        },
+        {
+          "id": "p3",
+          "q": "I (like) apples.",
+          "choices": [
+            "like",
+            "likes",
+            "liking",
+            "am like"
+          ],
+          "answer": [
+            "like"
+          ],
+          "hint": "I는 '나'예요.",
+          "explain": "I는 '나'예요. 나와 너에게는 s를 붙이지 않아요. 그래서 like 그대로!"
+        }
       ],
       "variants": [
-        { "id": "v1", "q": "Tom (read) books.", "choices": ["read", "reads", "reading"], "answer": ["reads"], "explain": "Tom은 한 사람이에요. 그래서 reads!" },
-        { "id": "v2", "q": "They (play) games.", "choices": ["play", "plays", "playing"], "answer": ["play"], "explain": "They는 여러 명! s는 딱 1명일 때만 붙여요. 그래서 play 그대로." },
-        { "id": "v3", "q": "It (look) good.", "choices": ["look", "looks", "looking"], "answer": ["looks"], "explain": "It(그것 1개)도 1명처럼 생각해요. 그래서 looks!" },
-        { "id": "v4", "q": "You (run) fast.", "choices": ["run", "runs", "running"], "answer": ["run"], "explain": "You는 '너'예요. 너에게는 s를 붙이지 않아요. 그래서 run 그대로." },
-        { "id": "v5", "q": "My mom (cook) dinner.", "choices": ["cook", "cooks", "cooking"], "answer": ["cooks"], "explain": "My mom(우리 엄마 1명)이니까 cooks!" }
+        {
+          "id": "v1",
+          "q": "Tom (read) books.",
+          "choices": [
+            "read",
+            "reads",
+            "reading",
+            "is reads"
+          ],
+          "answer": [
+            "reads"
+          ],
+          "explain": "Tom은 한 사람이에요. 그래서 reads!"
+        },
+        {
+          "id": "v2",
+          "q": "They (play) games.",
+          "choices": [
+            "play",
+            "plays",
+            "playing",
+            "are play"
+          ],
+          "answer": [
+            "play"
+          ],
+          "explain": "They는 여러 명! s는 딱 1명일 때만 붙여요. 그래서 play 그대로."
+        },
+        {
+          "id": "v3",
+          "q": "It (look) good.",
+          "choices": [
+            "look",
+            "looks",
+            "looking",
+            "is looks"
+          ],
+          "answer": [
+            "looks"
+          ],
+          "explain": "It(그것 1개)도 1명처럼 생각해요. 그래서 looks!"
+        },
+        {
+          "id": "v4",
+          "q": "You (run) fast.",
+          "choices": [
+            "run",
+            "runs",
+            "running",
+            "are run"
+          ],
+          "answer": [
+            "run"
+          ],
+          "explain": "You는 '너'예요. 너에게는 s를 붙이지 않아요. 그래서 run 그대로."
+        },
+        {
+          "id": "v5",
+          "q": "My mom (cook) dinner.",
+          "choices": [
+            "cook",
+            "cooks",
+            "cooking",
+            "is cooks"
+          ],
+          "answer": [
+            "cooks"
+          ],
+          "explain": "My mom(우리 엄마 1명)이니까 cooks!"
+        }
       ],
       "challenge": [
-        { "id": "c1", "q": "He (watch) TV.", "choices": ["watchs", "watches", "watch"], "answer": ["watches"], "explain": "-ch로 끝나는 동사는 s 대신 es를 붙여요. watch → watches!" },
-        { "id": "c2", "q": "She (study) English.", "choices": ["studys", "studies", "study"], "answer": ["studies"], "explain": "자음 + y로 끝나면 y를 i로 바꾸고 es! study → studies" },
-        { "id": "c3", "q": "My friends (like) music.", "choices": ["likes", "like", "liking"], "answer": ["like"], "explain": "friends는 친구 '여러 명'이에요. 1명이 아니니까 s를 붙이지 않아요!" }
+        {
+          "id": "c1",
+          "q": "He (watch) TV.",
+          "choices": [
+            "watchs",
+            "watches",
+            "watch",
+            "watching"
+          ],
+          "answer": [
+            "watches"
+          ],
+          "explain": "-ch로 끝나는 동사는 s 대신 es를 붙여요. watch → watches!"
+        },
+        {
+          "id": "c2",
+          "q": "She (study) English.",
+          "choices": [
+            "studys",
+            "studies",
+            "study",
+            "studying"
+          ],
+          "answer": [
+            "studies"
+          ],
+          "explain": "자음 + y로 끝나면 y를 i로 바꾸고 es! study → studies"
+        },
+        {
+          "id": "c3",
+          "q": "My friends (like) music.",
+          "choices": [
+            "likes",
+            "like",
+            "liking",
+            "is likes"
+          ],
+          "answer": [
+            "like"
+          ],
+          "explain": "friends는 친구 '여러 명'이에요. 1명이 아니니까 s를 붙이지 않아요!"
+        }
       ],
       "recall_prompt": "동사에 s를 언제 붙이는지 친구에게 설명하듯 써 보세요.",
-      "keywords": ["딱 1명|1명|한명|한 명|하나|1개|단수|혼자", "he", "she", "it", "I · you는 그대로|i는|you는|나는|너는|나와 너|나랑 너"]
+      "keywords": [
+        "현재형|현재",
+        "딱 1명|1명|한명|한 명|하나|1개|단수|혼자",
+        "he",
+        "she",
+        "it",
+        "I · you는 그대로|i는|you는|나는|너는|나와 너|나랑 너",
+        "es",
+        "ies"
+      ]
+    },
+    {
+      "id": "en-m1-do-does",
+      "subject": "english",
+      "grade": "중1",
+      "track": "동사 · 시제",
+      "generator": "do-does",
+      "title": "일반동사 부정문 · 의문문 (do / does)",
+      "summary": "does가 s를 가져가요. 그래서 doesn't · Does 뒤의 동사는 원형",
+      "prerequisites": [
+        {
+          "id": "en-m1-third-person-s",
+          "title": "일반동사 3인칭 단수"
+        }
+      ],
+      "rule_card": {
+        "rule": "부정: 주어 + [[don't / doesn't]] + 동사원형\n의문: [[Do / Does]] + 주어 + 동사원형 ~?",
+        "signal": "주어가 딱 1명이면 does! does가 s를 가져가서 뒤의 동사는 원형이 돼요."
+      },
+      "worked_example": {
+        "problem": "She plays tennis. 를 부정문과 의문문으로 바꾸면?",
+        "steps": [
+          "주어를 봐요: [[She]] (딱 1명) → do 대신 [[does]]를 써요.",
+          "부정문: She [[doesn't]] play tennis.",
+          "의문문: [[Does]] she play tennis?",
+          "does가 s를 가져갔으니 plays → [[play]] (동사원형)!"
+        ]
+      },
+      "practice_prompt": "알맞은 말을 고르세요",
+      "practice_q": [
+        {
+          "id": "p1",
+          "q": "He (not like) carrots.",
+          "choices": [
+            "don't like",
+            "doesn't like",
+            "doesn't likes",
+            "not likes"
+          ],
+          "answer": [
+            "doesn't like"
+          ],
+          "hint": "주어 He는 딱 1명!",
+          "explain": "He는 딱 1명이라 doesn't. doesn't가 s를 가져가서 뒤에는 원형 like!"
+        },
+        {
+          "id": "p2",
+          "q": "( ? ) she play the piano?",
+          "choices": [
+            "Do",
+            "Does",
+            "Is",
+            "Are"
+          ],
+          "answer": [
+            "Does"
+          ],
+          "hint": "주어 she는 몇 명일까요?",
+          "explain": "she는 딱 1명이라 Does로 물어요. 뒤의 동사는 원형 play 그대로!"
+        },
+        {
+          "id": "p3",
+          "q": "They (not watch) TV.",
+          "choices": [
+            "don't watch",
+            "doesn't watch",
+            "don't watches",
+            "not watch"
+          ],
+          "answer": [
+            "don't watch"
+          ],
+          "hint": "They는 여러 명!",
+          "explain": "They는 여러 명이라 don't. 뒤에는 원형 watch!"
+        }
+      ],
+      "variants": [
+        {
+          "id": "v1",
+          "q": "Tom (not eat) fish.",
+          "choices": [
+            "doesn't eat",
+            "don't eat",
+            "doesn't eats",
+            "not eats"
+          ],
+          "answer": [
+            "doesn't eat"
+          ],
+          "explain": "Tom은 딱 1명이라 doesn't + 원형 eat!"
+        },
+        {
+          "id": "v2",
+          "q": "( ? ) you like music?",
+          "choices": [
+            "Do",
+            "Does",
+            "Are",
+            "Is"
+          ],
+          "answer": [
+            "Do"
+          ],
+          "explain": "you는 3인칭이 아니에요. 그래서 Do로 물어요."
+        },
+        {
+          "id": "v3",
+          "q": "( ? ) your dad cook dinner?",
+          "choices": [
+            "Do",
+            "Does",
+            "Is",
+            "Are"
+          ],
+          "answer": [
+            "Does"
+          ],
+          "explain": "your dad는 딱 1명이라 Does! 뒤의 동사는 원형 cook."
+        },
+        {
+          "id": "v4",
+          "q": "I (not have) a dog.",
+          "choices": [
+            "don't have",
+            "doesn't have",
+            "don't has",
+            "not have"
+          ],
+          "answer": [
+            "don't have"
+          ],
+          "explain": "I는 '나'라서 don't. 뒤에는 원형 have!"
+        },
+        {
+          "id": "v5",
+          "q": "Does she ( ? ) English?",
+          "choices": [
+            "study",
+            "studies",
+            "studys",
+            "studying"
+          ],
+          "answer": [
+            "study"
+          ],
+          "explain": "Does가 s를 가져갔어요. 그래서 동사는 원형 study!"
+        }
+      ],
+      "challenge": [
+        {
+          "id": "c1",
+          "q": "My sister (not go) to school on Sundays.",
+          "choices": [
+            "doesn't go",
+            "doesn't goes",
+            "don't go",
+            "isn't go"
+          ],
+          "answer": [
+            "doesn't go"
+          ],
+          "explain": "My sister는 딱 1명 → doesn't. goes가 아니라 원형 go예요."
+        },
+        {
+          "id": "c2",
+          "q": "Does he ( ? ) a cat?",
+          "choices": [
+            "have",
+            "has",
+            "haves",
+            "having"
+          ],
+          "answer": [
+            "have"
+          ],
+          "explain": "Does가 이미 있으니 has가 아니라 원형 have! (He has a cat. → Does he have a cat?)"
+        },
+        {
+          "id": "c3",
+          "q": "( ? ) Tom and Mina live in Seoul?",
+          "choices": [
+            "Do",
+            "Does",
+            "Is",
+            "Are"
+          ],
+          "answer": [
+            "Do"
+          ],
+          "explain": "Tom and Mina는 두 명이에요. 여러 명이니까 Do로 물어요."
+        }
+      ],
+      "recall_prompt": "부정문과 의문문에서 does를 언제 쓰고, 뒤의 동사는 어떻게 되는지 써 보세요.",
+      "keywords": [
+        "doesn't|does not|더즌트",
+        "Does",
+        "동사원형|원형",
+        "don't|do not",
+        "딱 1명|1명|한 명|한명|단수",
+        "여러 명|여러명|복수"
+      ]
     }
   ]
 }
