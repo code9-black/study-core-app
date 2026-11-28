@@ -1,38 +1,103 @@
 # study-core-app
 
-중1 ~ 예비 고1 기본개념(수학 공식 · 영어 문법 · 국사 흐름) 반복 학습 웹앱. 기획과 로드맵은 [PROJECT_PLAN.md](PROJECT_PLAN.md) 참고.
+중1 ~ 예비 고1 기본개념(수학 공식 · 영어 문법 · 한국사 흐름 · 세계사 흐름) 반복 학습 웹앱. 하위권 학생이 **짧게, 매일, 성공을 쌓으며** 공부하도록 설계했다. 기획과 로드맵은 [PROJECT_PLAN.md](PROJECT_PLAN.md) 참고.
 
 ## 실행 방법
 
-브라우저는 보안상 `index.html`을 더블클릭(file://)으로 열면 JSON을 못 읽습니다. 폴더에서 간단한 로컬 서버를 띄워 주세요.
+`index.html`을 더블클릭(file://)으로 열면 브라우저 보안 때문에 JSON을 못 읽는다. 로컬 서버로 연다.
 
 ```powershell
-cd study-core-app
-python -m http.server 8000
+python -m http.server 8000 --directory D:\claude-workspace\study-core-app
 ```
 
-그다음 브라우저에서 http://localhost:8000 접속.
+브라우저에서 http://localhost:8000 접속. 폰 화면 기준으로 디자인했고, 밝은/어두운 모드를 자동으로 따른다.
+
+> CSS·JS를 고친 뒤 배포할 때는 `index.html`의 `?v=3` 숫자를 하나 올린다. 그래야 폰이 예전 파일을 붙잡고 있지 않는다.
+
+## 학습 흐름 (모든 과목 공통, 개념 하나에 5~7분)
+
+1. **핵심:** 공식·문법·흐름 1줄 + "이럴 때 쓴다" 신호
+2. **따라하기:** 모범 답안·흐름을 ① → ② → ③ 한 단계씩 공개하고, 마지막에 표·흐름도를 보여준다
+3. **직접 풀기:** 힌트 없이 **연속 3문제 정답 = 통과 ★**. 맞히든 틀리든 쉬운 해설이 나온다
+4. **도전 문제:** 한 단계 어려운 문제 2~3개. **모두 맞히면 ★** (틀린 문제는 마지막에 한 번 더). 건너뛸 수 있다
+5. **떠올려 쓰기:** 기억나는 것을 자유롭게 쓰면 핵심어를 찾아준다. **핵심어 1/3 이상이면 ★** (힌트로 본 말은 빼고 센다)
+
+- 3번 틀릴 때마다 "쉬어가기" 화면에서 따라하기 다시 보기나 기초 개념(`prerequisites`)을 권한다
+- 통과 후 복습 간격: 1 → 3 → 7 → 14 → 30일. 복습은 ③ 직접 풀기 + ⑤ 떠올려 쓰기로 진행
+- 홈 화면: 오늘의 목표(개념 2개 통과), 연속 학습일, 이번 주 기록, 오늘 할 것(최대 3개), 과목별 진도
+
+## 문제 생성기 · 난이도 (API 불필요)
+
+- 카드에 `"generator": "linear-eq"`(일차방정식) 또는 `"third-person"`(영어 3인칭 단수)을 넣으면 준비된 문제가 바닥난 뒤 새 문제가 계속 만들어진다.
+- 직접 풀기 화면 위의 **기본 · 응용 · 도전** 버튼으로 난이도를 바꾼다 (학생이 고른 단계는 기억됨).
+- 정답과 해설은 프로그램이 계산하고, 만든 문제는 `js/checks.js`의 자동 점검을 통과한 것만 보여준다.
+- 새 생성기는 `js/generators.js`의 `GENS`에 함수 하나를 추가하면 된다.
+
+## 문제 점검표 (`review.html`)
+
+홈 화면 맨 아래 **문제 점검표**. 모든 문제 · 그림 · 정답 · 해설과 자동 점검 결과를 한 페이지에 보여준다. 문제마다 '괜찮음 / 수정 필요' + 메모를 남기고, **수정 필요 메모 복사**로 한꺼번에 전달한다. 생성기 단계별 미리보기와, AI가 연결돼 있으면 **AI로 점검** 버튼도 있다.
+
+## AI 연결 (선택)
+
+홈 화면 **도구 → AI 연결**에서 Claude · Gemini · GPT 중 하나의 API 키와 모델을 넣는다.
+
+- 떠올려 쓰기 결과 화면: **AI 선생님 피드백** (잘한 점 · 빠진 점 · 헷갈린 점 · 생각해 볼 질문)
+- 점검표: **AI로 이 개념 문제 점검** (조건 누락 · 정답 오류 · 사실 오류 · 어색한 표현)
+- AI에게는 카드의 자료만 근거로 주고, 자료 밖 내용은 지어내지 말라고 지시한다
+- 키는 그 기기의 브라우저에만 저장되고 고른 AI 회사로만 전송된다. 여러 사람이 쓰는 기기에서는 쓰지 말고, AI 회사 사이트에서 월 사용 한도를 정해 둘 것
+- Claude는 공식 Anthropic SDK를 브라우저에서 직접 호출한다 (기본 모델 `claude-opus-5-5`, 거절 시 서버 자동 재시도 켜짐)
 
 ## 자료 추가하는 법 (코드 수정 없음)
 
-1. `data/<과목>/` 폴더에 JSON 파일을 만들거나 기존 파일의 `concepts` 배열에 항목을 추가합니다.
-2. 새 파일이라면 `data/manifest.json`의 `files` 목록에 경로를 한 줄 추가합니다.
+1. `data/<과목>/` JSON 파일의 `concepts` 배열에 항목을 추가한다. 과목 폴더: `math`, `english`, `korean-history`, `world-history`
+2. 새 파일이라면 `data/manifest.json`의 `files`에 경로를 한 줄 추가한다.
 
-### 공통 필드
+### 카드 형식 (모든 과목 같음)
 
-| 필드 | 설명 |
-|---|---|
-| `id` | 고유 ID (예: `m1-prime-factorization`). 학습 기록 저장 키라서 **한번 정하면 바꾸지 말 것** |
-| `subject` | `math` / `english` / `history` |
-| `grade` | `중1` / `중2` / `중3` / `예비고1` |
-| `unit` | 단원명 |
-| `title` | 개념 이름 |
-| `summary` | 한 줄 핵심 요약 |
+```jsonc
+{
+  "id": "kh-gojoseon",                 // 학습 기록 저장 키. 한번 정하면 바꾸지 말 것
+  "subject": "korean_history",         // math | english | korean_history | world_history
+  "grade": "중1",                       // 중1 | 중2 | 중3 | 예비고1
+  "track": "고대 · 국가의 형성",          // 로드맵의 영역/시대
+  "title": "고조선",
+  "summary": "한 줄 요약",
+  "prerequisites": [{ "id": "kh-prehistory", "title": "선사 시대" }],
+  "rule_card": { "rule": "[[청동기]] → [[고조선 건국]] → …", "signal": "이럴 때 쓴다 1줄" },
+  "worked_example": { "problem": "고조선은 어떻게 세워지고 무너졌을까?", "steps": ["①", "②", "③"] },
+  "figures": [ /* 따라하기 끝에 보여줄 그림 (아래) */ ],
+  "practice_prompt": "고조선 확인 문제",
+  "practice_q": [ /* 문제 3~5개 */ ],
+  "variants":   [ /* 같은 틀에서 숫자·단어만 바꾼 문제. 틀리면 이어서 나옴 */ ],
+  "challenge":  [ /* 한 단계 어려운 도전 문제 2~3개 */ ],
+  "recall_prompt": "고조선에 대해 기억나는 것을 모두 써 보세요.",
+  "keywords": ["단군왕검|단군", "8조법|8조", "청동기"]   // '보여줄 말|인정할 말|인정할 말'
+}
+```
 
-### 과목별 필드
+### 문제 유형
 
-- **math:** `formula`(LaTeX), `principle`(성립 원리 1줄), `examples[]`(`problem`, `solution`, LaTeX는 `$...$`로 감싸기), `mistakes[]`
-- **english:** `rule`, `pattern[]`(`label`, `form`), `examples[]`(`type`: positive/negative/question, `en`, `ko`, `highlight`), `compare[]`(`point`, `detail`)
-- **history:** `period`, `timeline[]`(`year`, `event`), `causality[]`(`id`, `label`, `kind`: cause/event/result), `links[]`(`from`, `to`), `keywords[]`
+| 유형 | 모양 | 예시 |
+|---|---|---|
+| 입력 (기본) | `{ "id", "q", "answer": ["7"], "hint", "explain" }` | 수학 계산 |
+| 객관식 | `+ "choices": ["like", "likes", "liking"]` | 영어, 역사 |
+| 순서 배열 | `{ "type": "order", "q", "items": ["처음", "다음", "마지막"] }` (정답 순서로 적기) | 사건 순서 |
+| 짝짓기 | `{ "type": "match", "q", "pairs": [["왼쪽", "오른쪽"], …] }` | 인물-업적, 문명-강 |
+| 점 찍기 | `{ "type": "point", "q", "graph": { /* 그래프 */ }, "point": [1, 2] }` (좌표평면을 눌러 답함) | 함수, 좌표 |
 
-샘플: `data/math/m1_basic.json`, `data/english/grammar_basic.json`, `data/history/01_ancient.json`
+- 아무 문제에나 `"figure": { "type": "graph", … }`를 넣으면 문제 위에 그래프가 나온다 (그래프 보고 식 고르기 등)
+
+- `$...$`는 수식(KaTeX), `[[...]]`는 과목 색으로 강조, `**...**`는 굵게
+- 보기 순서는 자동으로 섞인다. `answer`에는 인정할 답을 여러 개 넣을 수 있다 (띄어쓰기·대소문자·`x=` 무시)
+- 음수 답처럼 숫자 키패드에 없는 글자가 필요하면 `"inputmode": "text"`
+
+### 그림 (`figures`)
+
+- 표: `{ "type": "table", "title": "4대 문명 한눈에 보기", "head": ["문명", "강"], "rows": [["이집트", "나일강"]] }`
+- 그래프: `{ "type": "graph", "range": 5, "functions": [{ "fn": "2*x", "label": "y = 2x", "color": "#cf643b" }], "points": [{ "at": [1, 2], "label": "(1, 2)" }] }` (`fn`은 자바스크립트 식: `2*x`, `-x`, `x*x`, `1/x`)
+- 도형 (축 없음): `{ "type": "geometry", "box": [왼쪽, 위, 오른쪽, 아래], "shapes": [ … ] }`
+  - `{ "polygon": [[0,0],[5,0],[5,3],[0,3]] }` 다각형 · `{ "circle": [0,0], "r": 3 }` 원 · `{ "sector": [0,0], "r": 4, "from": 0, "to": 90 }` 부채꼴
+  - `{ "segment": [[0,0],[3,0]] }` 선분 · `{ "right": [[6,0],[2,0],[2,4]] }` 직각 표시(가운데가 꼭짓점) · `{ "dot": [0,0], "name": "O" }` 점
+  - `{ "label": "5 cm", "at": [2.5, -0.5] }` 글자 · 모양마다 `"dash": true`(점선), `"fill": false`(색 안 채움), `"color"` 가능
+  - 좌표평면 그래프(`graph`)와 점 찍기 문제의 `graph`에도 `shapes`를 넣을 수 있다
+- 흐름도: `{ "type": "flow", "title": "원인 → 사건 → 결과" }` + 카드의 `causality[]`(`id`, `label`, `kind`: cause/event/result), `links[]`(`from`, `to`)

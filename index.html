@@ -2,29 +2,33 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>기본개념 반복학습</title>
+  <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="반복학습" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=9" />
 </head>
 <body>
-  <header class="topbar">
-    <button id="btn-home" class="brand" type="button">기본개념 반복학습</button>
-    <span class="topbar-sub">중1 ~ 예비 고1</span>
-  </header>
-
   <main id="app" class="container">
     <p class="muted">불러오는 중…</p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 
-  <script src="js/study-engine.js"></script>
-  <script src="js/renderer-math.js"></script>
-  <script src="js/renderer-eng.js"></script>
-  <script src="js/renderer-history.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/format.js?v=9"></script>
+  <script src="js/checks.js?v=9"></script>
+  <script src="js/generators.js?v=9"></script>
+  <script src="js/study-engine.js?v=9"></script>
+  <script src="js/ai.js?v=9"></script>
+  <script src="js/figures.js?v=9"></script>
+  <script src="js/lesson.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

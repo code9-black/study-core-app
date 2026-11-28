@@ -2,28 +2,47 @@
   "subject": "english",
   "concepts": [
     {
-      "id": "en-present-simple",
+      "id": "en-m1-third-person-s",
       "subject": "english",
       "grade": "중1",
-      "unit": "시제",
-      "title": "현재시제 (Present Simple)",
-      "summary": "반복되는 습관, 변하지 않는 사실, 일반적인 진리를 말할 때 쓴다.",
-      "rule": "주어가 3인칭 단수(he, she, it, Tom 등)이면 동사 끝에 -s / -es를 붙인다.",
-      "pattern": [
-        { "label": "긍정", "form": "주어 + 동사원형(-s/-es)" },
-        { "label": "부정", "form": "주어 + don't / doesn't + 동사원형" },
-        { "label": "의문", "form": "Do / Does + 주어 + 동사원형 ~?" }
+      "track": "동사 · 시제",
+      "generator": "third-person",
+      "title": "일반동사 3인칭 단수",
+      "summary": "주어가 나·너가 아닌 딱 1명(1개)이면 동사에 s",
+      "prerequisites": [{ "id": "en-m1-pronoun", "title": "인칭대명사 (I, you, he, she, it)" }],
+      "rule_card": {
+        "rule": "[[He / She / It]] + 동사[[s]]",
+        "signal": "주어가 '나(I)·너(You)'가 아닌 딱 1명(또는 1개)일 때!"
+      },
+      "worked_example": {
+        "problem": "She (play) soccer.",
+        "steps": [
+          "주어를 봐요: [[She]] (그녀 1명)",
+          "'나'도 '너'도 아닌 딱 1명이네요!",
+          "동사 play 뒤에 [[s]]를 붙여요.",
+          "정답: She [[plays]] soccer."
+        ]
+      },
+      "practice_prompt": "괄호 속 동사의 알맞은 모양을 고르세요",
+      "practice_q": [
+        { "id": "p1", "q": "He (like) pizza.", "choices": ["like", "likes", "liking"], "answer": ["likes"], "hint": "주어 He는 나·너가 아닌 딱 1명!", "explain": "He는 '나도 너도 아닌 한 사람'이라 동사에 s 꼬리를 붙여요. 그래서 likes!" },
+        { "id": "p2", "q": "She (eat) bread.", "choices": ["eat", "eats", "eating"], "answer": ["eats"], "hint": "She는 몇 명일까?", "explain": "She(그녀 1명)니까 eat에 s를 붙여 eats!" },
+        { "id": "p3", "q": "I (like) apples.", "choices": ["like", "likes", "liking"], "answer": ["like"], "hint": "I는 '나'예요.", "explain": "I는 '나'예요. 나와 너에게는 s를 붙이지 않아요. 그래서 like 그대로!" }
       ],
-      "examples": [
-        { "type": "positive", "en": "She plays tennis every Sunday.", "ko": "그녀는 일요일마다 테니스를 친다.", "highlight": "plays" },
-        { "type": "negative", "en": "He doesn't like carrots.", "ko": "그는 당근을 좋아하지 않는다.", "highlight": "doesn't like" },
-        { "type": "question", "en": "Does your brother live in Seoul?", "ko": "네 형은 서울에 사니?", "highlight": "Does" }
+      "variants": [
+        { "id": "v1", "q": "Tom (read) books.", "choices": ["read", "reads", "reading"], "answer": ["reads"], "explain": "Tom은 한 사람이에요. 그래서 reads!" },
+        { "id": "v2", "q": "They (play) games.", "choices": ["play", "plays", "playing"], "answer": ["play"], "explain": "They는 여러 명! s는 딱 1명일 때만 붙여요. 그래서 play 그대로." },
+        { "id": "v3", "q": "It (look) good.", "choices": ["look", "looks", "looking"], "answer": ["looks"], "explain": "It(그것 1개)도 1명처럼 생각해요. 그래서 looks!" },
+        { "id": "v4", "q": "You (run) fast.", "choices": ["run", "runs", "running"], "answer": ["run"], "explain": "You는 '너'예요. 너에게는 s를 붙이지 않아요. 그래서 run 그대로." },
+        { "id": "v5", "q": "My mom (cook) dinner.", "choices": ["cook", "cooks", "cooking"], "answer": ["cooks"], "explain": "My mom(우리 엄마 1명)이니까 cooks!" }
       ],
-      "compare": [
-        { "point": "doesn't 뒤에는 동사원형", "detail": "He doesn't likes (X) → He doesn't like (O). -s는 doesn't가 이미 가져갔다." },
-        { "point": "현재시제 vs 현재진행", "detail": "I read books. (평소 습관) / I am reading a book. (지금 이 순간)" },
-        { "point": "-es 붙는 경우", "detail": "-s, -sh, -ch, -x, -o로 끝나면 -es: watches, goes / 자음+y는 y→ies: study → studies" }
-      ]
+      "challenge": [
+        { "id": "c1", "q": "He (watch) TV.", "choices": ["watchs", "watches", "watch"], "answer": ["watches"], "explain": "-ch로 끝나는 동사는 s 대신 es를 붙여요. watch → watches!" },
+        { "id": "c2", "q": "She (study) English.", "choices": ["studys", "studies", "study"], "answer": ["studies"], "explain": "자음 + y로 끝나면 y를 i로 바꾸고 es! study → studies" },
+        { "id": "c3", "q": "My friends (like) music.", "choices": ["likes", "like", "liking"], "answer": ["like"], "explain": "friends는 친구 '여러 명'이에요. 1명이 아니니까 s를 붙이지 않아요!" }
+      ],
+      "recall_prompt": "동사에 s를 언제 붙이는지 친구에게 설명하듯 써 보세요.",
+      "keywords": ["딱 1명|1명|한명|한 명|하나|1개|단수|혼자", "he", "she", "it", "I · you는 그대로|i는|you는|나는|너는|나와 너|나랑 너"]
     }
   ]
 }

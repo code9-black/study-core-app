@@ -1,60 +1,97 @@
-// 이해도 체크 기록 + 복습 주기 계산.
-// 지금은 단순 규칙(알겠다 3일 / 헷갈린다 1일 / 모르겠다 당일, 연속 '알겠다'면 간격 2배).
-// Phase 4에서 nextInterval()만 FSRS로 교체하면 나머지 코드는 그대로 쓸 수 있다.
+// 학습 기록: 상태(처음/학습 중/통과/복습할 때), 도전 횟수, 틀린 답 메모, 하루 기록, 연속 학습일.
+// 복습 간격은 통과할 때마다 1 → 3 → 7 → 14 → 30일. 복습 중 틀리면 1일부터 다시.
+// Phase 4에서 markPassed()의 간격 계산만 FSRS로 바꾸면 된다.
 const StudyEngine = (() => {
-  const KEY = 'studycore.v1';
+  const KEY = 'studycore.v2';
   const DAY = 24 * 60 * 60 * 1000;
+  const INTERVALS = [1, 3, 7, 14, 30];
+  const DAILY_GOAL = 2;
 
-  const RATINGS = {
-    know: { label: '알겠다', baseDays: 3 },
-    confused: { label: '헷갈린다', baseDays: 1 },
-    dont: { label: '모르겠다', baseDays: 0 },
-  };
+  let db = load();
 
   function load() {
     try {
-      return JSON.parse(localStorage.getItem(KEY)) || {};
-    } catch {
-      return {};
-    }
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.cards && d.days) return d;
+    } catch {}
+    return { cards: {}, days: {} };
+  }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+  const dayKey = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE');
+  const day = () => (db.days[dayKey()] ||= { answered: 0, correct: 0, passed: 0 });
+  const card = (id) =>
+    (db.cards[id] ||= { status: 'new', attempts: 0, correct: 0, reviewCount: 0, due: null, passedAt: null, wrongLog: [] });
+
+  function recordAnswer(id, qid, ok, given) {
+    const c = card(id);
+    c.attempts++;
+    if (ok) c.correct++;
+    else c.wrongLog = [...c.wrongLog, { qid, given, at: Date.now() }].slice(-20);
+    if (c.status === 'new') c.status = 'learning';
+    const d = day();
+    d.answered++;
+    if (ok) d.correct++;
+    save();
   }
 
-  function save(data) {
-    localStorage.setItem(KEY, JSON.stringify(data));
+  // clean: 이번 세션에서 한 번도 안 틀렸는지
+  function markPassed(id, clean) {
+    const c = card(id);
+    const wasPassed = c.status === 'passed';
+    c.reviewCount = wasPassed && !clean ? 1 : c.reviewCount + 1;
+    c.status = 'passed';
+    c.passedAt = Date.now();
+    c.due = Date.now() + INTERVALS[Math.min(c.reviewCount - 1, INTERVALS.length - 1)] * DAY;
+    day().passed++;
+    save();
+    return c;
   }
 
-  function get(id) {
-    return load()[id] || null;
+  // 별: 통과 · 도전 · 떠올리기 (최고 기록 유지)
+  function setStars(id, n) {
+    const c = card(id);
+    c.stars = Math.max(c.stars || 0, n);
+    save();
+  }
+  const stars = (id) => db.cards[id]?.stars || 0;
+
+  // 난이도 (0 기본 · 1 응용 · 2 도전) — 학생이 고른 단계를 기억
+  const level = (id) => db.cards[id]?.level || 0;
+  function setLevel(id, n) {
+    card(id).level = n;
+    save();
   }
 
-  function nextInterval(prev, rating) {
-    if (rating !== 'know') return RATINGS[rating].baseDays;
-    if (prev && prev.rating === 'know' && prev.intervalDays > 0) return prev.intervalDays * 2;
-    return RATINGS.know.baseDays;
+  // 떠올려 쓰기 기록 (나중에 AI 피드백 · 자료 보충에 활용)
+  function saveRecall(id, text, found, total) {
+    const c = card(id);
+    c.recalls = [...(c.recalls || []), { text, found, total, at: Date.now() }].slice(-5);
+    save();
   }
 
-  function rate(id, rating) {
-    const data = load();
-    const prev = data[id];
-    const now = Date.now();
-    const intervalDays = nextInterval(prev, rating);
-    data[id] = {
-      rating,
-      intervalDays,
-      lastReviewed: now,
-      due: now + intervalDays * DAY,
-      reviewCount: (prev?.reviewCount || 0) + 1,
-      history: [...(prev?.history || []), { rating, at: now }].slice(-50),
-    };
-    save(data);
-    return data[id];
+  function status(id) {
+    const c = db.cards[id];
+    if (!c) return 'new';
+    if (c.status === 'passed' && c.due <= Date.now()) return 'due';
+    return c.status;
   }
 
-  // 한 번도 안 본 개념 또는 복습일이 지난 개념
-  function isDue(id) {
-    const rec = get(id);
-    return !rec || rec.due <= Date.now();
+  function streak() {
+    let n = 0;
+    let t = Date.now();
+    if (!db.days[dayKey(t)]?.answered) t -= DAY; // 오늘 아직 안 했어도 어제까지의 연속은 유지
+    while (db.days[dayKey(t)]?.answered) { n++; t -= DAY; }
+    return n;
   }
 
-  return { RATINGS, get, rate, isDue };
+  function week() {
+    return Array.from({ length: 7 }, (_, i) => {
+      const t = Date.now() - (6 - i) * DAY;
+      return { label: '일월화수목금토'[new Date(t).getDay()], active: (db.days[dayKey(t)]?.answered || 0) > 0, today: i === 6 };
+    });
+  }
+
+  const today = () => ({ ...(db.days[dayKey()] || { answered: 0, correct: 0, passed: 0 }), goal: DAILY_GOAL });
+
+  return { recordAnswer, markPassed, setStars, stars, level, setLevel, saveRecall, status, streak, week, today };
 })();
