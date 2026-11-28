@@ -82,7 +82,7 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
       const prev = pool[s.idx];
       s.idx++;
       if (s.idx >= pool.length) {
-        const fresh = gen ? Generators.make(gen, s.level, 8, new Set(pool.map((q) => q.q))).items : [];
+        const fresh = gen ? Generators.make(gen, s.level, 8, new Set(pool.map(Generators.key)), card).items : [];
         if (fresh.length) pool = pool.concat(fresh);
         else {
           do { pool = shuffle(pool); } while (pool.length > 1 && pool[0] === prev);
@@ -96,13 +96,13 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
     function setLevel(level) {
       s.level = level;
       StudyEngine.setLevel(card.id, level);
-      const fresh = Generators.make(gen, level, 8).items;
+      const fresh = Generators.make(gen, level, 8, new Set(base.map(Generators.key)), card).items;
       pool = level === 0 ? [...shuffle(base), ...fresh] : fresh;
       s.idx = 0;
       prepare(pool[0]);
       render();
     }
-    if (gen && s.level > 0) pool = Generators.make(gen, s.level, 8).items;
+    if (gen && s.level > 0) pool = Generators.make(gen, s.level, 8, new Set(), card).items;
 
     const isRight = (item, v) => (item.answer || []).some((a) => norm(a) === norm(v));
 

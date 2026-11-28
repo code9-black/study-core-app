@@ -28,7 +28,14 @@ python -m http.server 8000 --directory D:\claude-workspace\study-core-app
 
 ## 문제 생성기 · 난이도 (API 불필요)
 
-- 카드에 `"generator": "linear-eq"`(일차방정식) 또는 `"third-person"`(영어 3인칭 단수)을 넣으면 준비된 문제가 바닥난 뒤 새 문제가 계속 만들어진다.
+- 카드에 `"generator"`를 넣으면 준비된 문제가 바닥난 뒤 새 문제가 계속 만들어진다: `linear-eq`(일차방정식), `third-person`(영어 3인칭 단수), `do-does`(부정문 · 의문문), `history-combo`(역사).
+- **역사 조합 생성기(`history-combo`)** 는 새 사실을 만들지 않고 카드에 있는 검수한 자료만 섞는다. 재료가 많을수록 문제가 다양해진다.
+  - `timeline`: `[{ "year": "기원전 194년", "event": "위만이 왕이 됨" }]` → 순서 배열
+  - `causality` + `links`(흐름도 자료) → 원인 → 결과 순서 배열, 빈칸 채우기
+  - `sequences`: `[{ "q": "문명이 생겨나는 과정을 순서대로 놓아 보세요.", "items": ["…", "…"] }]` → 순서 배열, 빈칸 채우기
+  - `pairs`: `[{ "name": "인물", "q": "'{right}' — 누구일까요?", "items": [["단군왕검", "고조선을 세움"]] }]` → 고르기, 짝짓기
+  - 표(`figures`의 table) + `combo`: `table_questions`(`{given}` 칸을 보여 주고 `ask` 칸을 묻기), `not_question`("관련 없는 것은?"), `match_columns`(짝짓기에 쓸 칸)
+  - 단계: 기본(고르기 · 3단계 순서) → 응용(3쌍 짝짓기 · 빈칸 · 4단계 순서) → 도전(관련 없는 것 · 4쌍 짝짓기 · 5단계 순서)
 - 직접 풀기 화면 위의 **기본 · 응용 · 도전** 버튼으로 난이도를 바꾼다 (학생이 고른 단계는 기억됨).
 - 정답과 해설은 프로그램이 계산하고, 만든 문제는 `js/checks.js`의 자동 점검을 통과한 것만 보여준다.
 - 새 생성기는 `js/generators.js`의 `GENS`에 함수 하나를 추가하면 된다.

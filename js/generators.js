@@ -177,25 +177,184 @@ const Generators = (() => {
     };
   }
 
-  const GENS = { 'linear-eq': linearEq, 'third-person': thirdPerson, 'do-does': doDoes };
+  // ---------- 역사: 검수한 카드 자료를 조합 ----------
+  // 재료: 표(figures의 table + combo), 연표(timeline), 순서(sequences · 인과 흐름 causality/links), 짝(pairs)
+  // 새 사실을 지어내지 않는다. 카드에 이미 있는 자료만 골라 섞는다.
+  function shuffle(a) {
+    const b = [...a];
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [b[i], b[j]] = [b[j], b[i]];
+    }
+    return b;
+  }
+  const sample = (arr, n) => shuffle(arr).slice(0, n);
+  const splitCell = (v) => String(v).split(/,\s*/).map((s) => s.trim()).filter(Boolean);
+  const fillTpl = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  // 받침에 맞는 조사: jo('문명', '과', '와') → '과', jo('대표 문화', '을', '를') → '를'
+  const jo = (word, withFinal, withoutFinal) => {
+    const ch = String(word).trim().slice(-1);
+    const code = ch.charCodeAt(0) - 0xac00;
+    if (code < 0 || code > 11171) return /[0136789lmnrLMNR]$/.test(ch) ? withFinal : withoutFinal;
+    return code % 28 ? withFinal : withoutFinal;
+  };
 
-  // n개를 만들어 점검을 통과한 것만 돌려준다 (같은 문제는 빼고)
-  function make(name, level, n = 8, avoid = new Set()) {
+  function sequencesOf(card) {
+    const out = [...(card.sequences || [])];
+    if ((card.timeline || []).length >= 3) {
+      out.push({ q: '일어난 순서대로 놓아 보세요.', items: card.timeline.map((t) => t.event), years: card.timeline.map((t) => t.year) });
+    }
+    if (card.causality && card.links) {
+      // links를 따라 원인 → 결과를 한 줄로 잇는다
+      const next = Object.fromEntries(card.links.map((l) => [l.from, l.to]));
+      const targets = new Set(card.links.map((l) => l.to));
+      let id = card.causality.find((n) => !targets.has(n.id))?.id;
+      const chain = [];
+      const seen = new Set();
+      while (id && !seen.has(id)) {
+        seen.add(id);
+        const node = card.causality.find((n) => n.id === id);
+        if (node) chain.push(node.label);
+        id = next[id];
+      }
+      if (chain.length >= 3) out.push({ q: '원인부터 결과까지 순서대로 놓아 보세요.', items: chain });
+    }
+    return out;
+  }
+  const tableOf = (card) => (card.figures || []).find((f) => f.type === 'table');
+  const rowText = (t, row) => `${row[0]} — ${t.head.slice(1).map((h, i) => `${h}: ${row[i + 1]}`).join(' / ')}`;
+
+  // 문제 만드는 도구들: 재료가 부족하면 null
+  const H = {
+    order(card, size) {
+      const seqs = sequencesOf(card).filter((s) => s.items.length >= 3);
+      if (!seqs.length) return null;
+      const s = pick(seqs);
+      const n = Math.min(size, s.items.length);
+      const start = rnd(0, s.items.length - n);
+      const items = s.items.slice(start, start + n);
+      const years = s.years?.slice(start, start + n);
+      return {
+        type: 'order', q: s.q, items, hint: '무엇이 먼저 일어나야 다음 일이 생길까요?',
+        explain: years ? items.map((v, i) => `${years[i]} ${v}`).join(' → ') : `${items.join(' → ')} 순서예요.`,
+      };
+    },
+    gap(card) {
+      const seqs = sequencesOf(card).filter((s) => s.items.length >= 4);
+      if (!seqs.length) return null;
+      const s = pick(seqs);
+      const i = rnd(1, s.items.length - 2);
+      // 오답 보기: 문제에 이미 보이는 앞·뒤 항목은 보기가 모자랄 때만 쓴다
+      const far = s.items.filter((_, k) => Math.abs(k - i) > 1);
+      const near = [s.items[i - 1], s.items[i + 1]];
+      const wrongs = [...sample(far, 3), ...sample(near, 3)].slice(0, 3);
+      return {
+        q: `빈칸에 알맞은 것은?\n${s.items[i - 1]} → ( ? ) → ${s.items[i + 1]}`,
+        choices: shuffle([s.items[i], ...wrongs]), answer: [s.items[i]],
+        hint: '앞의 일이 원인, 뒤의 일이 결과예요.',
+        explain: `${s.items[i - 1]} → ${s.items[i]} → ${s.items[i + 1]}`,
+      };
+    },
+    tableChoice(card) {
+      const t = tableOf(card);
+      const tqs = card.combo?.table_questions;
+      if (!t || !tqs?.length) return null;
+      const tpl = pick(tqs);
+      const row = pick(t.rows);
+      const right = row[tpl.ask];
+      return {
+        q: fillTpl(tpl.q, { given: pick(splitCell(row[tpl.given])) }),
+        choices: shuffle([right, ...sample(t.rows.filter((r) => r !== row).map((r) => r[tpl.ask]), 3)]), answer: [right],
+        hint: `표를 떠올려 보세요: ${t.head.join(' · ')}`, explain: rowText(t, row),
+      };
+    },
+    tableMatch(card, n) {
+      const t = tableOf(card);
+      const cols = card.combo?.match_columns;
+      if (!t || !cols?.length || t.rows.length < n) return null;
+      const col = pick(cols);
+      const pairs = sample(t.rows, n).map((r) => [r[0], pick(splitCell(r[col]))]);
+      return {
+        type: 'match', q: `${t.head[0]}${jo(t.head[0], '과', '와')} ${t.head[col]}${jo(t.head[col], '을', '를')} 짝지어 보세요.`, pairs,
+        hint: `표의 '${t.head[col]}' 칸을 떠올려 보세요.`, explain: pairs.map(([l, r]) => `${l} → ${r}`).join(' · '),
+      };
+    },
+    tableNot(card) {
+      const t = tableOf(card);
+      const tpl = card.combo?.not_question;
+      if (!t || !tpl) return null;
+      const items = (r) => r.slice(1).flatMap(splitCell);
+      const rows = t.rows.filter((r) => items(r).length >= 3);
+      if (!rows.length) return null;
+      const row = pick(rows);
+      const other = pick(t.rows.filter((r) => r !== row));
+      const wrong = pick(items(other).filter((x) => !items(row).includes(x)));
+      if (!wrong) return null;
+      return {
+        q: fillTpl(tpl, { row: row[0] }), choices: shuffle([...sample(items(row), 3), wrong]), answer: [wrong],
+        hint: `${row[0]}${jo(row[0], '과', '와')} 관련 있는 것들을 먼저 떠올려 보세요.`,
+        explain: `'${wrong}'${jo(wrong, '은', '는')} ${other[0]}${jo(other[0], '과', '와')} 관련 있어요. ${rowText(t, row)}`,
+      };
+    },
+    pairChoice(card) {
+      const groups = (card.pairs || []).filter((g) => g.items.length >= 3);
+      if (!groups.length) return null;
+      const g = pick(groups);
+      const [left, right] = pick(g.items);
+      const others = g.items.filter(([l]) => l !== left).map(([l]) => l);
+      return {
+        q: fillTpl(g.q, { right }), choices: shuffle([left, ...sample(others, 3)]), answer: [left],
+        hint: '따라하기에서 본 내용을 떠올려 보세요.', explain: `${left} — ${right}`,
+      };
+    },
+    pairMatch(card, n) {
+      const groups = (card.pairs || []).filter((g) => g.items.length >= n);
+      if (!groups.length) return null;
+      const g = pick(groups);
+      const pairs = sample(g.items, n);
+      return {
+        type: 'match', q: `${g.name}: 알맞게 짝지어 보세요.`, pairs,
+        hint: '하나씩 확실한 것부터 짝지어 보세요.', explain: pairs.map(([l, r]) => `${l} — ${r}`).join(' · '),
+      };
+    },
+  };
+
+  const RECIPES = [
+    [(c) => H.tableChoice(c), (c) => H.pairChoice(c), (c) => H.order(c, 3)],
+    [(c) => H.tableMatch(c, 3), (c) => H.pairMatch(c, 3), (c) => H.gap(c), (c) => H.order(c, 4)],
+    [(c) => H.tableNot(c), (c) => H.tableMatch(c, 4), (c) => H.pairMatch(c, 4), (c) => H.order(c, 5), (c) => H.gap(c)],
+  ];
+  function historyCombo(level, card) {
+    if (!card) return null;
+    for (let i = 0; i < 12; i++) {
+      const q = pick(RECIPES[level])(card);
+      if (q) return q;
+    }
+    return H.order(card, 3);
+  }
+
+  const GENS = { 'linear-eq': linearEq, 'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo };
+
+  // 같은 문제인지 판단하는 열쇠: 문장이 같아도 순서·짝·정답이 다르면 다른 문제
+  const key = (q) => `${q.q}|${JSON.stringify(q.items || q.pairs || q.answer || [])}`;
+
+  // n개를 만들어 점검을 통과한 것만 돌려준다 (같은 문제는 빼고). 역사 생성기는 card 자료가 필요하다.
+  function make(name, level, n = 8, avoid = new Set(), card = null) {
     const gen = GENS[name];
     const items = [];
     let rejected = 0;
     const seen = new Set(avoid);
     for (let tries = 0; items.length < n && tries < n * 20; tries++) {
-      const q = gen(level);
-      if (seen.has(q.q)) continue;
+      const q = gen(level, card);
+      if (!q || seen.has(key(q))) continue;
       q.id = `g${level}-${items.length}-${Math.random().toString(36).slice(2, 6)}`;
       q.generated = true;
       if (Checks.question(q).issues.length) { rejected++; continue; }
-      seen.add(q.q);
+      seen.add(key(q));
       items.push(q);
     }
     return { items, rejected };
   }
 
-  return { LEVELS, make, has: (name) => !!GENS[name] };
+  return { LEVELS, make, key, has: (name) => !!GENS[name] };
 })();

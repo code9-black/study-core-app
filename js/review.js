@@ -142,7 +142,7 @@ function rerender() {
 const genCache = {};
 const genPreview = {};
 function generatorHtml(c) {
-  genPreview[c.id] ||= Generators.LEVELS.map((_, level) => Generators.make(c.generator, level, 4));
+  genPreview[c.id] ||= Generators.LEVELS.map((_, level) => Generators.make(c.generator, level, 4, new Set(), c));
   return `
     <div class="rv-gen">
       <h3>문제 생성기 미리보기 <span class="muted small">(페이지를 새로 고칠 때마다 다른 문제)</span></h3>
