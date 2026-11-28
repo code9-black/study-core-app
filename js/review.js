@@ -63,7 +63,7 @@ function render() {
     </header>
     ${shown.map((c) => `
       <section class="rv-card" style="--c:${COLORS[c.subject]}">
-        <p class="eyebrow">${NAMES[c.subject]} · ${esc(c.grade)} · ${esc(c.track || '')}</p>
+        <p class="eyebrow">${[NAMES[c.subject], c.grade, c.track].filter(Boolean).map(esc).join(' · ')}</p>
         <h2>${esc(c.title)}</h2>
         ${aiCheckHtml(c)}
         <div class="rv-core"><b>핵심</b> ${rich(c.rule_card?.rule)}<br><b>신호</b> ${rich(c.rule_card?.signal)}</div>

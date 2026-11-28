@@ -54,7 +54,7 @@ function itemHtml(c, kind) {
   return `
     <li><button class="item" data-go="#/c/${esc(c.id)}" style="--c:${s.color}" type="button">
       <span class="mark">${s.mark}</span>
-      <span class="item-text"><b>${esc(c.title)}</b><small>${esc(c.grade)} · ${s.name} · ${esc(c.track || c.unit)}</small></span>
+      <span class="item-text"><b>${esc(c.title)}</b><small>${[c.grade, s.name, c.track || c.unit].filter(Boolean).map(esc).join(' · ')}</small></span>
       <span class="pill ${kind ? 'kind' : st}">${label}</span>
     </button></li>`;
 }
@@ -198,10 +198,12 @@ function viewSubject(key) {
   if (!s) return go('#/');
   backTo = `#/s/${key}`;
   const list = concepts.filter((c) => c.subject === key);
-  const groups = GRADES.map((g) => {
-    const items = list.filter((c) => c.grade === g);
-    return items.length ? `<section><h2>${g}</h2><ul class="list">${items.map((c) => itemHtml(c)).join('')}</ul></section>` : '';
-  }).join('');
+  // 학년이 있으면 학년별로, 없으면(한국사 · 세계사) 단원별로 묶는다
+  const section = (title, items) => (items.length ? `<section><h2>${esc(title)}</h2><ul class="list">${items.map((c) => itemHtml(c)).join('')}</ul></section>` : '');
+  const byGrade = GRADES.map((g) => section(g, list.filter((c) => c.grade === g))).join('');
+  const noGrade = list.filter((c) => !c.grade);
+  const tracks = [...new Set(noGrade.map((c) => c.track || '기타'))];
+  const groups = byGrade + tracks.map((t) => section(t, noGrade.filter((c) => (c.track || '기타') === t))).join('');
 
   app.innerHTML = `
     <div class="page-head"><button class="icon-btn" data-go="#/" type="button" aria-label="홈으로">←</button></div>

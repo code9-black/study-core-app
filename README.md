@@ -58,7 +58,7 @@ python -m http.server 8000 --directory D:\claude-workspace\study-core-app
 {
   "id": "kh-gojoseon",                 // 학습 기록 저장 키. 한번 정하면 바꾸지 말 것
   "subject": "korean_history",         // math | english | korean_history | world_history
-  "grade": "중1",                       // 중1 | 중2 | 중3 | 예비고1
+  "grade": "중1",                       // 중1 | 중2 | 중3 | 예비고1 (한국사 · 세계사는 넣지 않음 → 단원별로 묶임)
   "track": "고대 · 국가의 형성",          // 로드맵의 영역/시대
   "title": "고조선",
   "summary": "한 줄 요약",

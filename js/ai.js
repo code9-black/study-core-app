@@ -108,7 +108,7 @@ const AI = (() => {
 
   // 개념 카드에서 AI에게 줄 '근거 자료'만 추린다 (AI가 이 자료 밖의 내용을 지어내지 않게)
   function cardFacts(card) {
-    const lines = [`개념: ${card.title} (${card.grade})`, `요약: ${card.summary || ''}`,
+    const lines = [`개념: ${card.title}${card.grade ? ` (${card.grade})` : ''}`, `요약: ${card.summary || ''}`,
       `핵심: ${card.rule_card?.rule || ''} / ${card.rule_card?.signal || ''}`,
       ...(card.worked_example?.steps || []).map((s, i) => `따라하기 ${i + 1}: ${s}`)];
     (card.figures || []).filter((f) => f.type === 'table').forEach((f) => {
