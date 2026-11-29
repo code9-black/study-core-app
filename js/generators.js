@@ -832,11 +832,12 @@ const Generators = (() => {
   const naive = (v) => `${v}s`; // 학생이 자주 하는 실수: 무조건 s
   const ing = (v) => (/[^e]e$/.test(v) ? `${v.slice(0, -1)}ing` : `${v}ing`); // make → making
   const be = (sub) => (sub.s === 'I' ? 'am' : sub.n === 1 ? 'is' : 'are');
-  // 영어 주어 뒤 조사: Tom, My mom, Everyone처럼 소리가 받침으로 끝나면 '은', 아니면 '는'
-  const eun = (sub) => (/(m|one)$/.test(sub.s) ? '은' : '는');
+  // 영어 주어 뒤 조사: Tom, My mom, Everyone, This book, My bag, It처럼 소리가 받침으로 끝나면 '은', 아니면 '는'
+  const eunT = (t) => (/(m|k|g|one)$|(^|\s)it$/i.test(t) ? '은' : '는');
+  const eun = (sub) => eunT(sub.s);
   const who = (sub) => `${sub.s}${eun(sub)}`;
   // 문장 가운데로 가면 대명사·한정사는 소문자로 (Does she…, Does my mom…)
-  const LOWER_IN_MIDDLE = ['He', 'She', 'They', 'We', 'You', 'My', 'Our', 'The', 'Everyone', 'Each'];
+  const LOWER_IN_MIDDLE = ['He', 'She', 'It', 'They', 'We', 'You', 'My', 'Our', 'The', 'This', 'Everyone', 'Each'];
   const mid = (sub) => (LOWER_IN_MIDDLE.includes(sub.s.split(' ')[0]) ? sub.s[0].toLowerCase() + sub.s.slice(1) : sub.s);
   const fits = (sub, verb) => verb[2] === 'any' || sub.who === 'any' || sub.who === verb[2];
   function pair(subjects, verbs) {
@@ -932,6 +933,234 @@ const Generators = (() => {
       explain: one ? `${sub.note ? `${sub.note} 그래서 ` : `${who(sub)} 딱 1명이라 `}Does로 물어요. 뒤의 동사는 원형 ${v} 그대로!`
         : `${note || `${who(sub)} ${numberWord(sub)}. `}그래서 Do로 물어요.`,
     };
+  }
+
+  // ---------- 영어: be동사 am / is / are (Basic Grammar 1. 현재 Unit 1~2) ----------
+  // 기본 = 주어 보고 am · is · are 고르기, 줄임말, be + not 빈칸, 의문문 첫 단어
+  // 응용 = 문장 바꾸기(부정문 · 의문문), 짧은 대답, 빈칸에 들어갈 말이 다른 것, 바른 문장 고르기
+  // 도전 = 두 단계 (헷갈리는 주어로 문장 바꾸기, 질문과 대답 두 빈칸, 헷갈리는 주어로 바른 문장 고르기)
+  // 주어: n(0 = I·You, 1 = 딱 1명/1개, 2 = 여러 명/개), who(kid · adult · any · thing), p(대답할 때 대명사, null이면 대답 문제에 안 씀)
+  const BE_SUBJ = [
+    { s: 'I', n: 0, who: 'any', p: null }, { s: 'You', n: 0, who: 'any', p: 'I' },
+    { s: 'He', n: 1, who: 'any', p: 'he' }, { s: 'She', n: 1, who: 'any', p: 'she' },
+    { s: 'Tom', n: 1, who: 'kid', p: 'he' }, { s: 'Mina', n: 1, who: 'kid', p: 'she' },
+    { s: 'My brother', n: 1, who: 'kid', p: 'he' }, { s: 'My sister', n: 1, who: 'kid', p: 'she' },
+    { s: 'My mom', n: 1, who: 'adult', p: 'she' }, { s: 'My dad', n: 1, who: 'adult', p: 'he' },
+    { s: 'Our teacher', n: 1, who: 'adult', p: null },
+    { s: 'We', n: 2, who: 'any', p: null }, { s: 'They', n: 2, who: 'any', p: 'they' },
+    { s: 'My friends', n: 2, who: 'kid', p: 'they' }, { s: 'The students', n: 2, who: 'kid', p: 'they' },
+    { s: 'It', n: 1, who: 'thing', p: 'it' }, { s: 'This book', n: 1, who: 'thing', p: 'it' },
+    { s: 'My bag', n: 1, who: 'thing', p: 'it' }, { s: 'The cups', n: 2, who: 'thing', p: 'they' },
+  ];
+  // 헷갈리는 주어 (도전용). noNeg: 부정문에 쓰면 뜻이 애매해짐
+  const BE_TRICKY = [
+    { s: 'Everyone', n: 1, who: 'any', p: null, noNeg: true, why: '딱 1명처럼', note: "Everyone(모두)은 뜻은 여러 명 같지만, 문법에서는 '딱 1명'처럼 써요." },
+    { s: 'Each student', n: 1, who: 'kid', p: null, why: '한 명 한 명', note: "Each student(학생 한 명 한 명)는 '딱 1명'처럼 써요." },
+    { s: 'Tom and Mina', n: 2, who: 'kid', p: 'they', why: '두 명', note: 'Tom and Mina는 Tom과 Mina 두 명이에요.' },
+    { s: 'My sister and I', n: 2, who: 'kid', p: null, why: '두 명', note: "My sister and I는 '언니(누나)와 나' 두 명이에요. I가 있어도 am이 아니에요." },
+    { s: 'My parents', n: 2, who: 'adult', p: 'they', why: '두 명', note: 'My parents(우리 부모님)는 엄마와 아빠 두 명이에요.' },
+  ];
+  // 뒷말: [말, 어울리는 주어(person = 사람 누구나), 수(0 = 아무나, 1 = 1명만, 2 = 여러 명만)]
+  const BE_COMP = [
+    ['hungry', 'person', 0], ['tired', 'person', 0], ['happy', 'person', 0], ['busy', 'person', 0], ['kind', 'person', 0],
+    ['tall', 'person', 0], ['late', 'person', 0], ['ready', 'person', 0], ['at home', 'person', 0], ['from Korea', 'person', 0],
+    ['at school', 'kid', 0], ['in the classroom', 'kid', 0], ['in the library', 'kid', 0],
+    ['a student', 'kid', 1], ['a teacher', 'adult', 1], ['students', 'kid', 2], ['good friends', 'kid', 2],
+    ['on the desk', 'thing', 0], ['in my bag', 'thing', 0], ['new', 'thing', 0], ['very big', 'thing', 0],
+  ];
+  const STOP = ['my', 'the', 'a', 'in', 'at', 'on', 'very', 'from', 'and', 'our', 'this', 'each'];
+  const words = (t) => t.toLowerCase().split(' ').filter((w) => !STOP.includes(w)).map((w) => w.replace(/s$/, ''));
+  function beFits(sub, c) {
+    const [, who2, num] = c;
+    if (who2 === 'thing' ? sub.who !== 'thing' : sub.who === 'thing') return false;
+    if (who2 === 'kid' && sub.who === 'adult') return false;
+    if (who2 === 'adult' && sub.who === 'kid') return false;
+    if (num === 1 && (sub.n === 2 || sub.s === 'Everyone')) return false;
+    if (num === 2 && sub.n !== 2) return false;
+    const w = words(sub.s);
+    return !words(c[0]).some((x) => w.includes(x)); // The students are students. 같은 문장은 빼기
+  }
+  function beComp(sub) {
+    const ok = BE_COMP.filter((c) => beFits(sub, c));
+    return ok.length ? pick(ok)[0] : null;
+  }
+  const beOf = (sub) => (sub.s === 'I' ? 'am' : sub.n === 1 ? 'is' : 'are');
+  const NEG = { am: 'am not', is: "isn't", are: "aren't" };
+  const CONTR = { am: "'m", is: "'s", are: "'re" };
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  const doOf = (sub) => (sub.n === 1 ? 'does' : 'do');
+  // 질문할 때는 '너의 ~'로: My mom → your mom, Our teacher → your teacher
+  const yourOf = (sub) => mid(sub).replace(/^(my|our) /, 'your ');
+  // 주어에 맞는 be동사를 고르는 이유 (끝이 '그래서 is!' 꼴)
+  function beWhy(sub, shown = sub.s) {
+    const b = beOf(sub);
+    if (sub.note && shown === sub.s) return `${sub.note} 그래서 ${b}!`;
+    if (sub.s === 'I') return "I는 '나'예요. I 뒤에는 언제나 am!";
+    if (sub.s === 'You') return `${shown}${eunT(shown)} '너'예요. you 뒤에는 are!`;
+    if (sub.who === 'thing') return `${shown}${eunT(shown)} ${sub.n === 1 ? '사람이 아닌 1개라 is' : '여러 개라 are'}!`;
+    return `${shown}${eunT(shown)} ${sub.n === 1 ? '딱 1명이라 is' : '여러 명이라 are'}!`;
+  }
+  const beHint = (sub) => (sub.n === 0 ? "I는 '나', You는 '너'예요." : `주어 ${who(sub)} 몇 ${sub.who === 'thing' ? '개' : '명'}일까요?`);
+  // 대답의 대명사와 be동사
+  const pBe = (p) => (p === 'I' ? 'am' : p === 'they' ? 'are' : 'is');
+  const shortNo = (p) => (p === 'I' ? "I'm not" : `${p} ${NEG[pBe(p)]}`);
+  const wrongP = (sub) => (sub.p === 'I' ? 'you' : sub.p === 'they' ? (sub.who === 'thing' ? 'it' : 'he') : 'they');
+  const pBeW = (p) => (p === 'you' || p === 'they' ? 'are' : 'is');
+  // 짧은 대답 보기 4개 (첫 번째가 정답)
+  function shortChoices(sub, yes) {
+    const p = sub.p, b = pBe(p), w = wrongP(sub);
+    if (yes) return [`${p} ${b}`, `${p}${CONTR[b]}`, `${p} ${p === 'I' || p === 'they' ? 'do' : 'does'}`, `${w} ${pBeW(w)}`];
+    return [shortNo(p), `${p} ${p === 'I' || p === 'they' ? "don't" : "doesn't"}`, `${w} ${NEG[pBeW(w)]}`, p === 'I' ? "I amn't" : `${p} not ${b}`];
+  }
+  function shortWhy(sub, yes, qs) {
+    const p = sub.p, b = pBe(p);
+    const first = qs.toLowerCase() === p ? `대답에서도 주어는 ${p}.` : `대답할 때 주어는 ${qs} → ${p}${p === 'I' ? ' (나)' : ''}.`;
+    const second = yes ? `${p} 뒤에는 ${b}. Yes로 대답할 때는 줄여 쓰지 않아서 Yes, ${p} ${b}.`
+      : `${p} 뒤에는 ${b}, No니까 not을 붙여서 No, ${shortNo(p)}.`;
+    return [first, second];
+  }
+  // 주어 + 어울리는 뒷말 고르기
+  function beSentence(pool) {
+    for (let i = 0; i < 60; i++) {
+      const sub = pick(pool), c = beComp(sub);
+      if (c) return [sub, c];
+    }
+    return [BE_SUBJ[2], 'happy'];
+  }
+  const BE_PICK = ['am', 'is', 'are', 'be'];
+
+  const BE = {
+    blank(pool) {
+      const [sub, c] = beSentence(pool);
+      return { q: `${sub.s} ( ? ) ${c}.`, choices: BE_PICK, answer: [beOf(sub)], prompt: '알맞은 be동사를 고르세요', hint: beHint(sub), explain: beWhy(sub) };
+    },
+    contr() {
+      const sub = pick(BE_SUBJ.filter((x) => /^(I|You|He|She|It|We|They)$/.test(x.s)));
+      const b = beOf(sub), S = sub.s;
+      const others = ['am', 'is', 'are'].filter((x) => x !== b).map((x) => `${S}${CONTR[x]}`);
+      return {
+        q: `**${S} ${b}**${b === 'am' ? '을' : '를'} 줄여 쓰면?`, choices: [`${S}${CONTR[b]}`, ...others, `${S}${CONTR[b].slice(1)}`], answer: [`${S}${CONTR[b]}`],
+        prompt: '줄임말을 고르세요', hint: "be동사의 첫 글자를 빼고 '(아포스트로피)를 붙여요.",
+        explain: `${b}의 ${b[0]}를 빼고 '(아포스트로피)를 붙여요. ${S} ${b} → ${S}${CONTR[b]}!`,
+      };
+    },
+    neg(pool) {
+      const [sub, c] = beSentence(pool.filter((x) => !x.noNeg));
+      const b = beOf(sub);
+      const choices = { am: ['am not', "isn't", "don't", 'not am'], is: ["isn't", "aren't", "doesn't", 'not is'], are: ["aren't", "isn't", "don't", 'not are'] }[b];
+      return {
+        q: `${sub.s} (be + not) ${c}.`, choices, answer: [NEG[b]], prompt: '부정문이 되도록 알맞은 말을 고르세요', hint: beHint(sub),
+        explain: `${beWhy(sub)} 부정문은 ${b} 뒤에 not → ${b} not${b === 'am' ? ' (amn\'t로는 줄이지 않아요)' : `, 줄이면 ${NEG[b]}`}!`,
+      };
+    },
+    ask(pool) {
+      const [sub, c] = beSentence(pool.filter((x) => x.s !== 'I'));
+      const b = beOf(sub);
+      return {
+        q: `( ? ) ${mid(sub)} ${c}?`, choices: ['Am', 'Is', 'Are', cap(doOf(sub))], answer: [cap(b)], check_be: { s: mid(sub) },
+        prompt: '의문문이 되도록 알맞은 말을 고르세요', hint: beHint(sub),
+        explain: `${beWhy(sub)} 의문문은 ${b}를 주어 앞으로 → ${cap(b)} ${mid(sub)} ${c}?`,
+      };
+    },
+    rewrite(pool, two) {
+      const negative = Math.random() < 0.5;
+      const [sub, c] = beSentence(pool.filter((x) => (negative ? !x.noNeg : x.s !== 'I')));
+      const b = beOf(sub), S = sub.s, m = mid(sub);
+      const wb = b === 'is' ? 'are' : 'is';
+      let choices;
+      if (negative) choices = [`${S} ${NEG[b]} ${c}.`, `${S} ${doOf(sub)}n't ${c}.`, `${S} not ${b} ${c}.`, `${S} ${NEG[wb]} ${c}.`];
+      else choices = [`${cap(b)} ${m} ${c}?`, `${cap(doOf(sub))} ${m} ${c}?`, `${S} ${b} ${c}?`, `${cap(wb)} ${m} ${c}?`];
+      const how = negative ? `부정문은 ${b} 뒤에 not` : `의문문은 ${b}를 주어 앞으로`;
+      return {
+        q: `다음 문장을 ${negative ? '부정문' : '의문문'}으로 바꾼 것은?\n${S} ${b} ${c}.`, choices, answer: [choices[0]], check_be: { s: S },
+        prompt: '문장을 바꿔 보세요', hint: two ? '주어가 몇 명인지 먼저 세어 보세요.' : (negative ? 'not은 be동사 바로 뒤에!' : 'be동사를 주어 앞으로!'),
+        explain: `① ${beWhy(sub)} ② ${how} → ${choices[0]}`,
+      };
+    },
+    short() {
+      const sub = pick(BE_SUBJ.filter((x) => x.p));
+      const c = beComp(sub);
+      if (!c) return null;
+      const yes = Math.random() < 0.5, qs = yourOf(sub);
+      const choices = shortChoices(sub, yes);
+      const [a, b] = shortWhy(sub, yes, qs);
+      return {
+        q: `${cap(beOf(sub))} ${qs} ${c}? — ${yes ? 'Yes' : 'No'}, ( ? ).`, choices, answer: [choices[0]], check_be: { s: qs },
+        prompt: '대답의 빈칸에 알맞은 말을 고르세요', hint: yes ? 'Yes 대답은 줄여 쓸 수 있을까요?' : '대답할 때 주어를 대명사(he, she, it, they, I)로 바꿔요.',
+        explain: `① ${a} ② ${b}`,
+      };
+    },
+    odd() {
+      // 세 문장은 같은 be동사, 한 문장만 다른 be동사
+      const major = pick(['is', 'are']);
+      const minor = pick(['am', 'is', 'are'].filter((x) => x !== major));
+      const used = new Set();
+      const one = (b) => {
+        for (let i = 0; i < 80; i++) {
+          const [sub, c] = beSentence(BE_SUBJ.filter((x) => beOf(x) === b && !used.has(x.s)));
+          if (!used.has(sub.s)) { used.add(sub.s); return [sub, c]; }
+        }
+        return null;
+      };
+      const odd = one(minor), rest = [one(major), one(major), one(major)];
+      if (!odd || rest.some((r) => !r)) return null;
+      const line = ([sub, c]) => `${sub.s} ( ? ) ${c}.`;
+      return {
+        q: '빈칸에 들어갈 말이 나머지와 다른 것은?', choices: [line(odd), ...rest.map(line)], answer: [line(odd)],
+        prompt: '알맞은 be동사를 떠올려 보세요', hint: '문장마다 주어가 몇 명인지 보세요.',
+        explain: `${beWhy(odd[0])} 나머지 셋은 모두 ${major}예요.`,
+      };
+    },
+    pick(pool, two) {
+      // 바른 문장 1 + 틀린 문장 3 (be동사를 잘못 고름, not 자리 틀림)
+      const used = new Set();
+      const take = (f) => {
+        for (let i = 0; i < 80; i++) {
+          const [sub, c] = beSentence(pool.filter((x) => !used.has(x.s) && f(x)));
+          if (!used.has(sub.s) && f(sub)) { used.add(sub.s); return [sub, c]; }
+        }
+        return null;
+      };
+      const hard = (x) => !two || !!x.note;
+      const right = take(hard);
+      const w1 = take(hard), w2 = take(() => true), w3 = take((x) => !x.noNeg);
+      if (!right || !w1 || !w2 || !w3) return null;
+      const wrongBe = (sub) => (beOf(sub) === 'are' ? (sub.s.endsWith(' I') ? 'am' : 'is') : sub.s === 'I' ? 'is' : 'are');
+      const lines = [
+        `${right[0].s} ${beOf(right[0])} ${right[1]}.`,
+        `${w1[0].s} ${wrongBe(w1[0])} ${w1[1]}.`,
+        `${w2[0].s} ${wrongBe(w2[0])} ${w2[1]}.`,
+        `${w3[0].s} not ${beOf(w3[0])} ${w3[1]}.`,
+      ];
+      const fix = (sub) => `${sub.s} → ${beOf(sub)}${sub.why ? ` (${sub.why})` : ''}`;
+      return {
+        q: '다음 중 바른 문장은?', choices: lines, answer: [lines[0]], check_be: { s: [right, w1, w2, w3].map((x) => x[0].s) },
+        prompt: '바른 문장을 고르세요', hint: two ? '헷갈리는 주어가 몇 명인지 세어 보세요.' : '주어와 be동사가 맞는지 하나씩 보세요.',
+        explain: `${beWhy(right[0])} 나머지는 이렇게 고쳐요: ${fix(w1[0])}, ${fix(w2[0])}. not은 be동사 뒤에: ${w3[0].s} ${beOf(w3[0])} not.`,
+      };
+    },
+    pair() {
+      // 질문의 be동사 + 짧은 대답 두 빈칸
+      const sub = pick([...BE_SUBJ, ...BE_TRICKY].filter((x) => x.p));
+      const c = beComp(sub);
+      if (!c) return null;
+      const yes = Math.random() < 0.5, qs = yourOf(sub), b = beOf(sub);
+      const [ra, rb, rc, rd] = shortChoices(sub, yes);
+      const wb = b === 'is' ? 'Are' : 'Is';
+      // 정답 · 질문의 be동사 실수 · do를 씀 · 대답 실수(Yes면 줄임말, No면 대명사)
+      const choices = [`${cap(b)} … ${ra}`, `${wb} … ${ra}`, `${cap(doOf(sub))} … ${yes ? rc : rb}`, `${cap(b)} … ${yes ? rb : rc}`];
+      const [a, s2] = shortWhy(sub, yes, qs);
+      return {
+        q: `( ? ) ${qs} ${c}? — ${yes ? 'Yes' : 'No'}, ( ? ).`, choices, answer: [choices[0]], check_be: { s: qs },
+        prompt: '빈칸 두 곳에 차례로 들어갈 말을 고르세요', hint: '먼저 질문의 주어가 몇 명인지 보고, 대답의 주어를 대명사로 바꿔요.',
+        explain: `① ${beWhy(sub, qs)} 의문문은 ${cap(b)}로 시작해요. ② ${a} ${s2}`,
+      };
+    },
+  };
+  function beVerb(level) {
+    if (level === 0) return pick([() => BE.blank(BE_SUBJ), () => BE.blank(BE_SUBJ), BE.contr, () => BE.neg(BE_SUBJ), () => BE.ask(BE_SUBJ)])();
+    if (level === 1) return pick([() => BE.rewrite(BE_SUBJ), BE.short, BE.odd, () => BE.pick(BE_SUBJ)])();
+    return pick([() => BE.rewrite(BE_TRICKY, true), BE.pair, () => BE.pick([...BE_TRICKY, ...BE_SUBJ.filter((x) => x.n !== 0)], true)])();
   }
 
   // ---------- 역사: 검수한 카드 자료를 조합 ----------
@@ -1408,7 +1637,7 @@ const Generators = (() => {
 
   const GENS = {
     'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen, 'lcm': lcmGen, 'integer-rational': integerRational,
-    'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
+    'be-verb': beVerb, 'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 
   // 같은 문제인지 판단하는 열쇠: 문장이 같아도 순서·짝·정답이 다르면 다른 문제

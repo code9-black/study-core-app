@@ -1,11 +1,286 @@
 {
   "subject": "english",
+  "unit": "Basic Grammar · 1. 현재 (Unit 1~9)",
   "concepts": [
+    {
+      "id": "en-bgu-be-verb",
+      "subject": "english",
+      "grade": "중1",
+      "track": "1. 현재 (Unit 1~9)",
+      "generator": "be-verb",
+      "title": "be동사 am / is / are",
+      "summary": "I는 am, 딱 1명(1개)은 is, you와 여러 명은 are. 부정은 뒤에 not, 의문은 be동사를 앞으로",
+      "prerequisites": [
+        {
+          "id": "en-m1-pronoun",
+          "title": "인칭대명사 (I, you, he, she, it)"
+        }
+      ],
+      "rule_card": {
+        "rule": "[[I]] → am\n[[딱 1명 · 1개]] → is\n[[you · 여러 명]] → are\n부정: be동사 뒤에 [[not]]\n의문: be동사를 [[주어 앞]]으로",
+        "signal": "'~이다', '~에 있다', '(기분 · 상태가) ~하다'를 말할 때! 주어가 몇 명인지 먼저 봐요."
+      },
+      "worked_example": {
+        "problem": "Tom ( ? ) at home. 을 완성하고, 부정문 · 의문문으로 바꿔 보세요.",
+        "steps": [
+          "주어를 봐요: [[Tom]] (딱 1명) → [[is]]",
+          "Tom [[is]] at home. (Tom은 집에 있어요.)",
+          "부정문: is 뒤에 not → Tom [[isn't]] at home.",
+          "의문문: is를 주어 앞으로 → [[Is]] Tom at home?",
+          "대답: Tom → he로 바꿔서 Yes, [[he is]]. / No, [[he isn't]]."
+        ]
+      },
+      "figures": [
+        {
+          "type": "table",
+          "title": "주어에 맞는 be동사",
+          "head": [
+            "주어",
+            "be동사",
+            "줄임말"
+          ],
+          "rows": [
+            [
+              "I",
+              "am",
+              "I'm"
+            ],
+            [
+              "he / she / it",
+              "is",
+              "she's"
+            ],
+            [
+              "you / we / they",
+              "are",
+              "we're"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "부정문 · 의문문",
+          "head": [
+            "",
+            "부정",
+            "의문"
+          ],
+          "rows": [
+            [
+              "am",
+              "am not",
+              "Am I ~?"
+            ],
+            [
+              "is",
+              "isn't",
+              "Is she ~?"
+            ],
+            [
+              "are",
+              "aren't",
+              "Are you ~?"
+            ]
+          ]
+        }
+      ],
+      "practice_prompt": "알맞은 be동사를 고르세요",
+      "practice_q": [
+        {
+          "id": "p1",
+          "q": "She ( ? ) a nurse.",
+          "choices": [
+            "am",
+            "is",
+            "are",
+            "be"
+          ],
+          "answer": [
+            "is"
+          ],
+          "hint": "She는 몇 명일까요?",
+          "explain": "She는 딱 1명이라 is! (그녀는 간호사예요.)"
+        },
+        {
+          "id": "p2",
+          "q": "I ( ? ) twelve years old.",
+          "choices": [
+            "am",
+            "is",
+            "are",
+            "be"
+          ],
+          "answer": [
+            "am"
+          ],
+          "hint": "I는 '나'예요.",
+          "explain": "I는 '나'예요. I 뒤에는 언제나 am! (나는 열두 살이에요.)"
+        },
+        {
+          "id": "p3",
+          "q": "They ( ? ) in the park.",
+          "choices": [
+            "am",
+            "is",
+            "are",
+            "be"
+          ],
+          "answer": [
+            "are"
+          ],
+          "hint": "They는 몇 명일까요?",
+          "explain": "They는 여러 명이라 are! (그들은 공원에 있어요.)"
+        }
+      ],
+      "variants": [
+        {
+          "id": "v1",
+          "q": "My dad ( ? ) tall.",
+          "choices": [
+            "am",
+            "is",
+            "are",
+            "be"
+          ],
+          "answer": [
+            "is"
+          ],
+          "explain": "My dad(우리 아빠)는 딱 1명이라 is! (우리 아빠는 키가 커요.)"
+        },
+        {
+          "id": "v2",
+          "q": "It ( ? ) cold today.",
+          "choices": [
+            "am",
+            "is",
+            "are",
+            "be"
+          ],
+          "answer": [
+            "is"
+          ],
+          "explain": "It은 사람이 아닌 1개(날씨)라 is! (오늘은 추워요.)"
+        },
+        {
+          "id": "v3",
+          "q": "**You are**를 줄여 쓰면?",
+          "choices": [
+            "You're",
+            "You's",
+            "You'm",
+            "Youre"
+          ],
+          "answer": [
+            "You're"
+          ],
+          "explain": "are의 a를 빼고 '(아포스트로피)를 붙여요. You are → You're!"
+        },
+        {
+          "id": "v4",
+          "q": "We (be + not) late.",
+          "choices": [
+            "aren't",
+            "isn't",
+            "don't",
+            "not are"
+          ],
+          "answer": [
+            "aren't"
+          ],
+          "explain": "We는 여러 명이라 are. 부정문은 are 뒤에 not → are not, 줄이면 aren't! (우리는 늦지 않았어요.)"
+        },
+        {
+          "id": "v5",
+          "q": "( ? ) your mom a teacher?",
+          "choices": [
+            "Am",
+            "Is",
+            "Are",
+            "Does"
+          ],
+          "answer": [
+            "Is"
+          ],
+          "check_be": {
+            "s": "your mom"
+          },
+          "explain": "your mom(너의 엄마)은 딱 1명이라 is. 의문문은 is를 주어 앞으로 → Is your mom a teacher?"
+        }
+      ],
+      "challenge": [
+        {
+          "id": "c1",
+          "q": "( ? ) your parents at home? — No, ( ? ).",
+          "choices": [
+            "Are … they aren't",
+            "Is … they aren't",
+            "Do … they don't",
+            "Are … we aren't"
+          ],
+          "answer": [
+            "Are … they aren't"
+          ],
+          "check_be": {
+            "s": "your parents"
+          },
+          "explain": "① your parents(너의 부모님)는 엄마와 아빠 두 명이라 Are로 물어요. ② 대답할 때는 your parents → they, No니까 No, they aren't."
+        },
+        {
+          "id": "c2",
+          "q": "다음 문장을 의문문으로 바꾼 것은?\nTom and Mina are classmates.",
+          "choices": [
+            "Are Tom and Mina classmates?",
+            "Is Tom and Mina classmates?",
+            "Do Tom and Mina classmates?",
+            "Tom and Mina are classmates?"
+          ],
+          "answer": [
+            "Are Tom and Mina classmates?"
+          ],
+          "check_be": {
+            "s": "Tom and Mina"
+          },
+          "explain": "① Tom and Mina는 두 명이라 are. ② 의문문은 are를 주어 앞으로 → Are Tom and Mina classmates?"
+        },
+        {
+          "id": "c3",
+          "q": "다음 중 바른 문장은?",
+          "choices": [
+            "Everyone is ready.",
+            "My sister and I am busy.",
+            "Each student are here.",
+            "Tom and Mina is in the library."
+          ],
+          "answer": [
+            "Everyone is ready."
+          ],
+          "check_be": {
+            "s": [
+              "Everyone",
+              "My sister and I",
+              "Each student",
+              "Tom and Mina"
+            ]
+          },
+          "explain": "Everyone(모두)은 뜻은 여러 명 같지만 문법에서는 딱 1명처럼 써서 is! 나머지는 My sister and I는 두 명이라 are, Each student는 한 명 한 명이라 is, Tom and Mina는 두 명이라 are를 써야 해요."
+        }
+      ],
+      "recall_prompt": "am, is, are를 각각 언제 쓰는지, 부정문 · 의문문은 어떻게 만드는지 써 보세요.",
+      "keywords": [
+        "am",
+        "is",
+        "are",
+        "딱 1명|1명|한 명|한명|단수|1개",
+        "여러 명|여러명|복수",
+        "not",
+        "앞으로|맨 앞|앞에|주어 앞"
+      ]
+    },
     {
       "id": "en-m1-third-person-s",
       "subject": "english",
       "grade": "중1",
-      "track": "동사 · 시제",
+      "track": "1. 현재 (Unit 1~9)",
       "generator": "third-person",
       "title": "일반동사 3인칭 단수",
       "summary": "주어가 나·너가 아닌 딱 1명(1개)이면 동사에 s",
@@ -208,7 +483,7 @@
       "id": "en-m1-do-does",
       "subject": "english",
       "grade": "중1",
-      "track": "동사 · 시제",
+      "track": "1. 현재 (Unit 1~9)",
       "generator": "do-does",
       "title": "일반동사 부정문 · 의문문 (do / does)",
       "summary": "does가 s를 가져가요. 그래서 doesn't · Does 뒤의 동사는 원형",

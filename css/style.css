@@ -357,6 +357,7 @@ h2 { font-size: 1.05rem; margin: 28px 0 12px; }
 .input-row { display: flex; align-items: center; gap: 10px; }
 .input-row .answer-input { flex: 1; min-width: 0; }
 .affix { font-size: 1.3rem; font-weight: 700; white-space: nowrap; }
+.nobr { white-space: nowrap; }
 .answer-input.correct { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
 .answer-input.wrong { border-color: var(--retry); background: var(--retry-bg); color: var(--retry); }
 

@@ -132,6 +132,84 @@ const Checks = (() => {
     return null;
   }
 
+  // be동사: 주어 글자만 보고 am · is · are를 직접 정한다 (생성기의 주어 표와 따로 계산)
+  const NEG_BE = { am: 'am not', is: "isn't", are: "aren't" };
+  const CONTR_BE = { am: "'m", is: "'s", are: "'re" };
+  function beOf(subject) {
+    const t = String(subject).trim().toLowerCase();
+    if (t === 'i') return 'am';
+    if (/\band\b/.test(t) || /^(you|we|they)$/.test(t)) return 'are';
+    if (/^(everyone|everybody|each )/.test(t)) return 'is';
+    const last = t.split(' ').pop();
+    return /s$/.test(last) && !/^(this|his|its|bus|class)$/.test(last) ? 'are' : 'is';
+  }
+  // 짧은 대답이 질문의 주어(s)와 맞는지: 'she is', "they aren't", "I'm not"
+  function beShortOk(s, ans, yes) {
+    const m = String(ans).match(/^(I|he|she|it|they) (.+)$/) || String(ans).match(/^(I)('m not)$/);
+    if (!m) return false;
+    const p = m[1], b = beOf(p);
+    const subj = String(s).toLowerCase();
+    if (subj === 'you' ? p !== 'I' : (p === 'I' || beOf(p) !== beOf(subj))) return false;
+    if (/^(he|she|it|they)$/.test(subj) && p !== subj) return false;
+    return yes ? ans === `${p} ${b}` : ans === (p === 'I' ? "I'm not" : `${p} ${NEG_BE[b]}`);
+  }
+  function beIssues(q, t) {
+    const out = [];
+    const ch = q.choices || [];
+    const ans = (q.answer || [])[0];
+    const s = q.check_be?.s;
+    const bad = (why) => out.push(`검산 불일치(be동사): ${why}`);
+    const has = (x) => ch.some((c) => norm(c) === norm(x));
+    if (t !== 'choice') return out;
+    let m = String(q.q).match(/^(.+?) \( \? \) .+\.$/);
+    if (m && ['am', 'is', 'are'].every(has)) { if (norm(ans) !== beOf(m[1])) bad(`주어 ${m[1]} → ${beOf(m[1])}`); return out; }
+    m = String(q.q).match(/^(.+?) \(be \+ not\) .+\.$/);
+    if (m) { if (norm(ans) !== norm(NEG_BE[beOf(m[1])])) bad(`주어 ${m[1]} → ${NEG_BE[beOf(m[1])]}`); return out; }
+    m = String(q.q).match(/^\*\*(.+) (am|is|are)\*\*[을를] 줄여 쓰면\?$/);
+    if (m) {
+      if (beOf(m[1]) !== m[2]) bad(`${m[1]} 뒤에는 ${beOf(m[1])}`);
+      if (ans !== m[1] + CONTR_BE[m[2]]) bad(`정답은 ${m[1]}${CONTR_BE[m[2]]}`);
+      return out;
+    }
+    if (q.q === '빈칸에 들어갈 말이 나머지와 다른 것은?') {
+      const bs = ch.map((c) => beOf(c.split(' ( ? ) ')[0]));
+      const odd = ch.filter((c, i) => bs.filter((b) => b === bs[i]).length === 1);
+      if (odd.length !== 1 || odd[0] !== ans || new Set(bs).size !== 2) bad(`be동사가 다른 보기는 ${odd.join(', ') || '없음'}`);
+      return out;
+    }
+    if (!s) return out;
+    if (q.q === '다음 중 바른 문장은?' && Array.isArray(s)) {
+      const ok = ch.filter((c, i) => c.startsWith(`${s[i]} ${beOf(s[i])} `) && !/\bnot\b/.test(c));
+      if (ok.length !== 1 || ok[0] !== ans) bad(`바른 보기는 ${ok.join(' / ') || '없음'}`);
+      return out;
+    }
+    m = String(q.q).match(/^다음 문장을 (의문문|부정문)으로 바꾼 것은\?\n(.+)\.$/);
+    if (m) {
+      const b = beOf(s), head = `${s} ${b} `;
+      if (!m[2].startsWith(head)) { bad(`처음 문장의 be동사는 ${b}`); return out; }
+      const rest = m[2].slice(head.length);
+      const right = m[1] === '의문문' ? `${b[0].toUpperCase()}${b.slice(1)} ${s} ${rest}?` : `${s} ${NEG_BE[b]} ${rest}.`;
+      if (norm(ans) !== norm(right) || !has(right)) bad(`정답은 ${right}`);
+      return out;
+    }
+    m = String(q.q).match(/^(Am|Is|Are|\( \? \)) (.+?) .+\? — (Yes|No), \( \? \)\.$/);
+    if (m) {
+      const B = beOf(s);
+      const two = m[1] === '( ? )';
+      const [qb, short] = two ? String(ans).split(' … ') : [m[1], ans];
+      if (norm(qb) !== B) bad(`질문의 주어 ${s} → ${B[0].toUpperCase()}${B.slice(1)}`);
+      if (!String(m[2] + String(q.q).slice(String(q.q).indexOf(m[2]) + m[2].length)).toLowerCase().startsWith(s.toLowerCase())) bad('check_be 주어가 문장과 다름');
+      if (!beShortOk(s, short, m[3] === 'Yes')) bad(`대답 ${short}이(가) 주어 ${s}와 맞지 않음`);
+      return out;
+    }
+    m = String(q.q).match(/^\( \? \) (.+)\?$/);
+    if (m && ['Am', 'Is', 'Are'].every(has)) {
+      if (!m[1].toLowerCase().startsWith(`${s.toLowerCase()} `)) bad('check_be 주어가 문장과 다름');
+      if (norm(ans) !== beOf(s)) bad(`주어 ${s} → ${beOf(s)}`);
+    }
+    return out;
+  }
+
   function question(q) {
     const issues = [];
     const warn = [];
@@ -224,6 +302,7 @@ const Checks = (() => {
       const right = `${gcd(+bm[1], +bm[2])}, ${lcm(+bm[1], +bm[2])}`;
       if ((q.answer || [])[0] !== right || !(q.choices || []).includes(right)) issues.push(`검산 불일치: 정답은 ${right}`);
     }
+    issues.push(...beIssues(q, t));
     const calc = recompute(q);
     if (calc !== null && (q.answer || []).length && norm(q.answer[0]) !== String(calc)) {
       issues.push(`검산 불일치: 계산하면 ${calc}`);
@@ -233,5 +312,5 @@ const Checks = (() => {
     return { issues, warn };
   }
 
-  return { question, norm, typeOf, solve };
+  return { question, norm, typeOf, solve, beOf };
 })();

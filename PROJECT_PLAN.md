@@ -86,7 +86,7 @@ study-core-app/
     │   ├── m2_basic.json
     │   └── m3_pre_h1.json
     ├── english/
-    │   ├── grammar_basic.json
+    │   ├── bgu_01_present.json
     │   └── grammar_advanced.json
     ├── korean-history/
     │   ├── 01_ancient.json

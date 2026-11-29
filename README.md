@@ -34,7 +34,7 @@ python -m http.server 8000 --directory D:\claude-workspace\study-core-app
 
 ## 문제 생성기 · 난이도 (API 불필요)
 
-- 카드에 `"generator"`를 넣으면 준비된 문제가 바닥난 뒤 새 문제가 계속 만들어진다: `linear-eq`(일차방정식), `proportion`(정비례 그래프), `plane-area`(평면도형 넓이, 그림도 숫자에 맞춰 새로 그림), `prime-composite`(소수와 합성수), `prime-factor`(소인수분해 · 거듭제곱), `gcd`(최대공약수), `lcm`(최소공배수), `integer-rational`(정수와 유리수 · 수직선), `third-person`(영어 3인칭 단수), `do-does`(부정문 · 의문문), `history-combo`(역사). 모든 개념에 생성기가 있다.
+- 카드에 `"generator"`를 넣으면 준비된 문제가 바닥난 뒤 새 문제가 계속 만들어진다: `linear-eq`(일차방정식), `proportion`(정비례 그래프), `plane-area`(평면도형 넓이, 그림도 숫자에 맞춰 새로 그림), `prime-composite`(소수와 합성수), `prime-factor`(소인수분해 · 거듭제곱), `gcd`(최대공약수), `lcm`(최소공배수), `integer-rational`(정수와 유리수 · 수직선), `be-verb`(영어 be동사 am · is · are, 부정 · 의문 · 짧은 대답), `third-person`(영어 3인칭 단수), `do-does`(부정문 · 의문문), `history-combo`(역사). 모든 개념에 생성기가 있다.
 - **자동 레벨업:** 한 단계에서 힌트 없이 3문제 연속 정답이면 "레벨 업!" 화면 → 다음 난이도로 이어서 푼다 (기본 → 응용 → 도전). '마무리'를 누르면 도전 문제 · 떠올려 쓰기로 넘어간다. 도달한 단계는 기억해서 다음에 그 단계부터 시작한다.
 - **역사 조합 생성기(`history-combo`)** 는 새 사실을 만들지 않고 카드에 있는 검수한 자료만 섞는다. 재료가 많을수록 문제가 다양해진다.
   - `timeline`: `[{ "year": "기원전 194년", "event": "위만이 왕이 됨" }]` → 순서 배열
