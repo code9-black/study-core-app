@@ -7,8 +7,61 @@ const Checks = (() => {
   const typeOf = (q) => q.type || (q.choices ? 'choice' : 'input');
   const plain = (s) => String(s || '').replace(/\s/g, '');
 
+  // x에 대한 일차식을 [x의 계수, 상수]로 읽는다. 숫자 · x · + - · 곱하기(2x, 3(x+1), ×) · 괄호만. 못 읽으면 null
+  function linear(src) {
+    const s = src.replace(/\\times|\\cdot|×/g, '*').replace(/[−–]/g, '-').replace(/\s+/g, '');
+    let i = 0;
+    const peek = () => s[i];
+    function factor() {
+      if (peek() === '-') { i++; const f = factor(); return f && [-f[0], -f[1]]; }
+      if (peek() === '(') { i++; const e = expr(); if (peek() !== ')') return null; i++; return e; }
+      if (peek() === 'x') { i++; return [1, 0]; }
+      const m = s.slice(i).match(/^\d+(\.\d+)?/);
+      if (!m) return null;
+      i += m[0].length;
+      return [0, +m[0]];
+    }
+    function term() {
+      let t = factor();
+      while (t && (peek() === '*' || peek() === 'x' || peek() === '(')) {
+        if (peek() === '*') i++;
+        const f = factor();
+        if (!f || (t[0] && f[0])) return null; // x × x는 일차식이 아님
+        t = t[0] ? [t[0] * f[1], t[1] * f[1]] : [f[0] * t[1], f[1] * t[1]];
+      }
+      return t;
+    }
+    function expr() {
+      let e = term();
+      while (e && (peek() === '+' || peek() === '-')) {
+        const op = s[i++];
+        const t = term();
+        if (!t) return null;
+        e = op === '+' ? [e[0] + t[0], e[1] + t[1]] : [e[0] - t[0], e[1] - t[1]];
+      }
+      return e;
+    }
+    const r = expr();
+    return r && i === s.length ? r : null;
+  }
+  // 'ax + b = cx + d' 꼴 방정식의 해. 해가 하나가 아니면 null
+  function solve(eq) {
+    const sides = String(eq).split('=');
+    if (sides.length !== 2) return null;
+    const [l, r] = sides.map(linear);
+    if (!l || !r || l[0] === r[0]) return null;
+    return (r[1] - l[1]) / (l[0] - r[0]);
+  }
+
   // 정답을 직접 다시 계산해 볼 수 있는 수학 문제
   function recompute(q) {
+    // 문장제 · 괄호 문제는 생성기가 식(check_eq)을 함께 넘긴다. 문제 전체가 방정식 하나이면 그 식을 푼다
+    if (q.check_eq) return solve(q.check_eq);
+    const whole = String(q.q || '').match(/^\$([^$]*=[^$]*)\$$/);
+    if (whole && /x/.test(whole[1])) {
+      const v = solve(whole[1]);
+      if (v !== null) return v;
+    }
     const t = plain(q.q);
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
@@ -69,5 +122,5 @@ const Checks = (() => {
     return { issues, warn };
   }
 
-  return { question, norm, typeOf };
+  return { question, norm, typeOf, solve };
 })();

@@ -321,8 +321,8 @@ JSON 형식: {"good": ["잘 쓴 점 (최대 3개, 학생이 실제로 쓴 내용
 
       shell(`
         ${stageHeader()}
-        <p class="eyebrow">${s.step === 4 ? '도전 문제' : mode === 'drill' ? `연습 라운드 · ${esc(card.title)}` : esc(card.practice_prompt || '확인 문제')}</p>
-        ${mode === 'drill' && card.practice_prompt ? `<p class="small muted drill-prompt">${esc(card.practice_prompt)}</p>` : ''}
+        <p class="eyebrow">${s.step === 4 ? '도전 문제' : mode === 'drill' ? `연습 라운드 · ${esc(card.title)}` : esc(item.prompt || card.practice_prompt || '확인 문제')}</p>
+        ${mode === 'drill' && (item.prompt || card.practice_prompt) ? `<p class="small muted drill-prompt">${esc(item.prompt || card.practice_prompt)}</p>` : ''}
         <div class="question ${t === 'input' && card.subject === 'math' ? 'big' : ''}">${rich(item.q)}</div>
         ${item.figure ? '<div class="q-figure figure-box"></div>' : ''}
         ${s.hint && !answered ? `<div class="hint"><span class="signal-tag">힌트</span>${rich(item.hint || card.rule_card.rule)}</div>` : ''}

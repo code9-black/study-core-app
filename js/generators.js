@@ -8,40 +8,106 @@ const Generators = (() => {
   const sgn = (n) => (n < 0 ? `- ${-n}` : `+ ${n}`);
   // 숫자 뒤 은/는: 0·1·3·6·7·8은 받침이 있어서 '은', 2·4·5·9는 '는'
   const eunNum = (n) => (/[013678]$/.test(String(Math.abs(n))) ? '은' : '는');
+  // 숫자 뒤 으로/로: 0·3·6으로 끝나면 '으로' (영·삼·육·십·백), 나머지는 '로' (1·7·8은 ㄹ받침이라 '로')
+  const ro = (n) => (/[036]$/.test(String(Math.abs(n))) ? '으로' : '로');
 
   // ---------- 수학: 일차방정식 (이항) ----------
+  // 기본 = 한 번 옮기기 · 응용 = 정리하고 옮기기, 바르게 옮긴 식 고르기, 문장으로 식 세우기 · 도전 = 두 단계 (양변의 x, 괄호, 문장으로 양변 식 세우기)
+  // 이 개념은 '이항'까지라서 x 앞의 수로 나누는 문제는 만들지 않는다 (정리하면 x의 계수가 1).
+  const flip = (n) => (n < 0 ? `+${-n}` : `-${n}`); // +3 → -3, -3 → +3
+  const signed = (n) => (n < 0 ? `${n}` : `+${n}`);
+  const J = (n, a, b) => `${n}${jo(String(Math.abs(n)), a, b)}`; // 3을, 4를 ...
   function linearEq(level) {
     if (level === 0) {
-      const a = rnd(1, 9), x = rnd(1, 12), b = x + a;
-      return {
-        q: `$x + ${a} = ${b}$`, answer: [String(x)], hint: `'=' 다리를 건너면 +${a} → -${a}`,
-        explain: `다리를 건너면 +${a} → -${a}. $x = ${b} - ${a} = ${x}$`,
-      };
+      const kind = pick(['plus', 'plus', 'minus', 'right']);
+      const a = rnd(1, 9), x = rnd(1, 12);
+      if (kind === 'minus') {
+        const b = x - a;
+        if (b <= 0) return linearEq(0);
+        return { q: `$x - ${a} = ${b}$`, answer: [String(x)], hint: `-${J(a, '이', '가')} '=' 너머로 가면 +${a}`,
+          explain: `-${J(a, '이', '가')} '=' 다리를 건너면 +${a}${ro(a)} 바뀌어요. $x = ${b} + ${a} = ${x}$` };
+      }
+      const b = x + a;
+      if (kind === 'right') {
+        return { q: `$${b} = x + ${a}$`, answer: [String(x)], hint: '$x$가 오른쪽에 있어도 똑같아요.',
+          explain: `+${J(a, '을', '를')} 왼쪽으로 넘기면 -${a}. $${b} - ${a} = ${x}$, 그래서 $x = ${x}$` };
+      }
+      return { q: `$x + ${a} = ${b}$`, answer: [String(x)], hint: `+${J(a, '이', '가')} '=' 너머로 가면 -${a}`,
+        explain: `+${J(a, '이', '가')} '=' 다리를 건너면 -${a}${ro(a)} 바뀌어요. $x = ${b} - ${a} = ${x}$` };
     }
     if (level === 1) {
-      const kind = pick(['minus', 'negative', 'right']);
-      if (kind === 'minus') {
-        const a = rnd(1, 9), x = rnd(a + 1, 15), b = x - a;
-        return { q: `$x - ${a} = ${b}$`, answer: [String(x)], inputmode: 'text', hint: `다리를 건너면 -${a} → +${a}`,
-          explain: `이번엔 빼기가 건너가요! -${a} → +${a}. $x = ${b} + ${a} = ${x}$` };
+      const kind = pick(['collect', 'collect', 'pick', 'word', 'word']);
+      if (kind === 'collect') {
+        // 숫자가 여러 개: 정리하고 옮기기
+        let a, c, x;
+        do { a = rnd(2, 9); c = rnd(1, 9); x = rnd(-5, 12); } while (a === c || x === 0);
+        if (Math.random() < 0.5) {
+          const d = x + a + c;
+          return { q: `$x + ${a} = ${d} - ${c}$`, answer: [String(x)], inputmode: 'text', check_eq: `x + ${a} = ${d} - ${c}`,
+            hint: '오른쪽부터 계산해 두면 쉬워요.',
+            explain: `① 오른쪽 먼저: $${d} - ${c} = ${d - c}$ ② +${J(a, '을', '를')} 넘기면 -${a}: $x = ${d - c} - ${a} = ${x}$` };
+        }
+        const b = x + a - c;
+        return { q: `$x + ${a} - ${c} = ${b}$`, answer: [String(x)], inputmode: 'text', check_eq: `x + ${a} - ${c} = ${b}`,
+          hint: '왼쪽의 숫자를 하나씩 모두 넘겨요. 넘길 때마다 부호가 바뀌어요!',
+          explain: `+${J(a, '은', '는')} -${a}${ro(a)}, -${J(c, '은', '는')} +${c}${ro(c)} 넘어가요. $x = ${b} - ${a} + ${c} = ${x}$` };
       }
-      if (kind === 'negative') {
-        const a = rnd(2, 9), x = -rnd(1, 9), b = x + a;
-        return { q: `$x + ${a} = ${b}$`, answer: [String(x)], inputmode: 'text', hint: '답이 음수일 수도 있어요',
-          explain: `다리를 건너면 +${a} → -${a}. $x = ${b} - ${a} = ${x}$. 답이 음수여도 괜찮아요!` };
+      if (kind === 'pick') {
+        // 바르게 옮긴 식 고르기. 오답 = 부호를 안 바꿈, 빼는 순서를 뒤집음, 오른쪽 수 부호까지 바꿈
+        const a = pick([-9, -8, -7, -6, -5, -4, -3, 2, 3, 4, 5, 6, 7, 8, 9]);
+        let b;
+        do { b = rnd(-9, 12); } while (b === 0 || Math.abs(b) === Math.abs(a));
+        const A = Math.abs(a);
+        const ok = `$x = ${b} ${a < 0 ? '+' : '-'} ${A}$`;
+        const noFlip = `$x = ${b} ${a < 0 ? '-' : '+'} ${A}$`;
+        const swapped = `$x = ${a < 0 ? `-${A}` : A} - ${b < 0 ? `(${b})` : b}$`;
+        const both = `$x = ${-b} ${a < 0 ? '+' : '-'} ${A}$`;
+        return { q: `$x ${a < 0 ? '-' : '+'} ${A} = ${b}$ 에서 숫자를 오른쪽으로 바르게 옮긴 식은?`, choices: shuffle([ok, noFlip, swapped, both]), answer: [ok], prompt: '알맞은 식을 고르세요',
+          hint: '옮기는 숫자만 부호가 바뀌어요. 원래 오른쪽에 있던 수는 그대로!',
+          explain: `${signed(a)}${jo(String(A), '이', '가')} 넘어가면 ${flip(a)}. 오른쪽의 ${J(b, '은', '는')} 그대로 두고 뒤에 ${flip(a)}${jo(String(A), '을', '를')} 붙여요. 그래서 ${ok}` };
       }
-      const a = rnd(1, 9), x = rnd(1, 12), b = x + a;
-      return { q: `$${b} = x + ${a}$`, answer: [String(x)], inputmode: 'text', hint: '$x$가 오른쪽에 있어도 똑같이!',
-        explain: `왼쪽으로 넘기면 +${a} → -${a}. $${b} - ${a} = ${x}$ 이니까 $x = ${x}$` };
+      // 문장을 읽고 식 세우기
+      const t = pick(['add', 'sub', 'money']);
+      if (t === 'add') {
+        const a = rnd(3, 15), x = rnd(2, 20);
+        return { q: `어떤 수 $x$에 ${J(a, '을', '를')} 더했더니 ${J(x + a, '이', '가')} 되었어요. $x$는?`, answer: [String(x)], check_eq: `x + ${a} = ${x + a}`,
+          hint: `식으로 쓰면 $x + ${a} = ${x + a}$`, explain: `식: $x + ${a} = ${x + a}$. +${J(a, '을', '를')} 넘기면 -${a}. $x = ${x + a} - ${a} = ${x}$` };
+      }
+      if (t === 'sub') {
+        const a = rnd(3, 15), x = rnd(a + 1, a + 20);
+        return { q: `어떤 수 $x$에서 ${J(a, '을', '를')} 뺐더니 ${J(x - a, '이', '가')} 되었어요. $x$는?`, answer: [String(x)], check_eq: `x - ${a} = ${x - a}`,
+          hint: `식으로 쓰면 $x - ${a} = ${x - a}$`, explain: `식: $x - ${a} = ${x - a}$. -${J(a, '을', '를')} 넘기면 +${a}. $x = ${x - a} + ${a} = ${x}$` };
+      }
+      const spent = pick([500, 700, 800, 1000, 1200, 1500, 2000]), left = pick([300, 500, 1000, 1500, 2000, 2500]);
+      return { q: `가지고 있던 돈 $x$원에서 ${spent}원짜리 간식을 사고 나니 ${left}원이 남았어요. 처음 가진 돈 $x$는?`,
+        answer: [String(spent + left), `${spent + left}원`], check_eq: `x - ${spent} = ${left}`, suffix: '원',
+        hint: `식으로 쓰면 $x - ${spent} = ${left}$`,
+        explain: `식: $x - ${spent} = ${left}$. -${J(spent, '을', '를')} 넘기면 +${spent}. $x = ${left} + ${spent} = ${spent + left}$, 그래서 ${spent + left}원이에요.` };
     }
-    // 도전: 양변 이항 (x항은 왼쪽, 숫자는 오른쪽). 계수로 나누기는 다음 개념에서 배운다.
+    // 도전: 두 단계
+    const kind = pick(['both', 'both', 'paren', 'word2']);
+    if (kind === 'paren') {
+      // k(x + b) = (k-1)x + c → 괄호 풀기 → 양변 이항
+      let k, b, x, c;
+      do { k = rnd(2, 4); b = rnd(1, 6); x = rnd(-4, 9); c = x + k * b; } while (c <= 0 || x === 0);
+      const rx = k - 1 === 1 ? 'x' : `${k - 1}x`;
+      return { q: `$${k}(x + ${b}) = ${rx} + ${c}$`, answer: [String(x)], inputmode: 'text', check_eq: `${k}(x + ${b}) = ${rx} + ${c}`,
+        hint: '괄호부터 풀어요. 앞의 수를 괄호 안 모두에 곱해요.',
+        explain: `① 괄호 풀기: $${k}x + ${k * b} = ${rx} + ${c}$ ② $${rx}$${jo(rx, '은', '는')} 왼쪽으로, +${J(k * b, '은', '는')} 오른쪽으로 이항: $${k}x - ${rx} = ${c} - ${k * b}$ ③ 정리하면 $x = ${x}$` };
+    }
+    if (kind === 'word2') {
+      const a = rnd(1, 9), x = rnd(2, 12), b = x + a;
+      return { q: `어떤 수 $x$의 2배에 ${J(a, '을', '를')} 더한 값은, $x$에 ${J(b, '을', '를')} 더한 값과 같아요. $x$는?`, answer: [String(x)], check_eq: `2x + ${a} = x + ${b}`,
+        hint: `식으로 쓰면 $2x + ${a} = x + ${b}$`,
+        explain: `① 식: $2x + ${a} = x + ${b}$ ② $x$는 왼쪽으로, +${J(a, '은', '는')} 오른쪽으로 이항: $2x - x = ${b} - ${a}$ ③ $x = ${x}$` };
+    }
     let a, x, b, c;
-    do { a = rnd(2, 6); x = rnd(-6, 9); b = rnd(1, 9); c = x + b; } while (c === 0);
+    do { a = rnd(2, 6); x = rnd(-6, 9); b = rnd(1, 9); c = x + b; } while (c === 0 || x === 0);
     const rx = a - 1 === 1 ? 'x' : `${a - 1}x`;
     return {
       q: `$${a}x + ${b} = ${rx} ${sgn(c)}$`, answer: [String(x)], inputmode: 'text',
       hint: '$x$가 있는 항은 왼쪽으로, 숫자는 오른쪽으로 옮겨요. 옮기면 부호가 바뀌어요!',
-      explain: `① ${rx}는 왼쪽으로, +${b}${eunNum(b)} 오른쪽으로 이항: $${a}x - ${rx} = ${c} - ${b}$ ② 정리하면 $x = ${x}$`,
+      explain: `① $${rx}$${jo(rx, '은', '는')} 왼쪽으로, +${J(b, '은', '는')} 오른쪽으로 이항: $${a}x - ${rx} = ${c} - ${b}$ ② 정리하면 $x = ${x}$`,
     };
   }
 
@@ -331,60 +397,151 @@ const Generators = (() => {
     return shuffle([a, ...sample(near, 3), ...fill].slice(0, 4)).map(eqTex);
   }
 
+  // 기본 = 한 번 넣어 보기 · 그래프 읽기 (양수만)
+  // 응용 = 거꾸로 구하기, 점을 지나는 식, 그래프 위의 점 고르기, 상황을 식으로, 음수
+  // 도전 = 두 단계 (a를 먼저 구하고 다시 쓰기), 그래프가 지나는 사분면, 두 그래프 비교
   function proportion(level) {
-    const kind = pick([['value', 'pickEq'], ['value', 'pickEq', 'point', 'point'], ['compare', 'through', 'point']][level]);
+    const kind = pick([
+      ['value', 'value', 'pickEq', 'point'],
+      ['reverse', 'through', 'onGraph', 'word', 'point'],
+      ['twoStep', 'findK', 'quadrant', 'compare'],
+    ][level]);
     if (kind === 'value') {
-      const a = level === 0 ? rnd(2, 5) : pick([-5, -4, -3, -2, 2, 3, 4, 5]);
-      const x = level === 0 ? rnd(1, 4) : pick([-3, -2, -1, 1, 2, 3]);
+      const a = rnd(2, 5), x = rnd(1, 5);
       return {
-        q: `${eqTex(a)} 에서 $x = ${x}$ 일 때 $y$ 의 값은?`, answer: [String(a * x)], inputmode: level ? 'text' : 'decimal',
-        hint: `$x$ 자리에 ${x}${jo(String(x), '을', '를')} 넣어요.`,
-        explain: `$y = ${a} \\times ${par(x)} = ${a * x}$`,
+        q: `${eqTex(a)} 에서 $x = ${x}$ 일 때 $y$ 의 값은?`, answer: [String(a * x)], inputmode: 'decimal',
+        hint: `$x$ 자리에 ${J(x, '을', '를')} 넣어요.`,
+        explain: `$x$ 자리에 ${J(x, '을', '를')} 넣으면 $y = ${a} \\times ${x} = ${a * x}$`,
       };
     }
     if (kind === 'pickEq') {
-      const a = level === 0 ? rnd(1, 4) : pick([-4, -3, -2, -1]);
-      const px = Math.abs(2 * a) <= 4 && Math.random() < 0.5 ? 2 : 1;
+      const a = rnd(1, 4);
+      const px = 2 * a <= 4 && Math.random() < 0.5 ? 2 : 1;
       const py = a * px;
       return {
-        q: '이 그래프의 식은?', figure: { type: 'graph', functions: [{ fn: `${a}*x` }], points: [{ at: [px, py], label: `(${px}, ${py})` }] },
+        q: '이 그래프는 정비례 $y = ax$ 의 그래프예요. 식은?', figure: { type: 'graph', functions: [{ fn: `${a}*x` }], points: [{ at: [px, py], label: `(${px}, ${py})` }] },
         choices: eqChoices(a), answer: [eqTex(a)],
         hint: '그래프 위의 점에서 $x$와 $y$를 읽어 봐요.',
-        explain: `$x = ${px}$ 일 때 $y = ${py}$ 이니까 $a = ${py} \\div ${px} = ${a}$. 식은 ${eqTex(a)}${a < 0 ? ' (오른쪽 아래로 내려가니까 $a$ 는 음수)' : ''}`,
+        explain: `점 $(${px}, ${py})$ 에서 $x = ${px}$ 일 때 $y = ${py}$. $a = ${py} \\div ${px} = ${a}$ 이니까 식은 ${eqTex(a)}`,
       };
     }
     if (kind === 'point') {
       let a;
       let x;
-      do { a = pick(level === 1 ? [-3, -2, -1, 1, 2, 3] : [-3, -2, 2, 3]); x = pick(level === 1 ? [-2, -1, 1, 2] : [-2, -1]); } while (Math.abs(a * x) > 4);
+      do {
+        a = pick(level === 0 ? [1, 2, 3] : [-3, -2, -1]);
+        x = pick(level === 0 ? [1, 2] : [-2, -1, 1, 2]);
+      } while (Math.abs(a * x) > 4);
       return {
         type: 'point', q: `${eqTex(a)}의 그래프 위의 점 중에서 $x = ${x}$ 인 점을 찍어 보세요.`, graph: {}, point: [x, a * x],
-        hint: `$x$ 자리에 ${x}${jo(String(x), '을', '를')} 넣어 $y$ 를 구해요.`,
+        hint: `$x$ 자리에 ${J(x, '을', '를')} 넣어 $y$ 를 구해요.`,
         explain: `$y = ${a} \\times ${par(x)} = ${a * x}$ 이니까 점 $(${x}, ${a * x})$`,
       };
     }
-    if (kind === 'compare') {
-      const negative = Math.random() < 0.5;
-      const [p, q] = sample([1, 2, 3], 2).map((v) => (negative ? -v : v));
-      const bigger = p > q ? '①' : '②';
+    if (kind === 'reverse') {
+      // y를 주고 x를 구하기: y = a × x 에서 x = y ÷ a
+      const a = pick([-5, -4, -3, -2, 2, 3, 4, 5]);
+      const x = pick(nonzero([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]));
+      const y = a * x;
       return {
-        q: '①, ②는 모두 정비례 $y = ax$ 의 그래프예요. $a$ 의 값이 더 큰 것은?',
-        figure: { type: 'graph', functions: [{ fn: `${p}*x`, label: '①', color: '#0f9a82' }, { fn: `${q}*x`, label: '②', color: '#cf643b' }] },
-        choices: ['①', '②', '같다', '알 수 없다'], answer: [bigger],
-        hint: '$x = 1$ 일 때의 $y$ 값이 바로 $a$ 예요.',
-        explain: `$x = 1$ 일 때 ①은 $y = ${p}$, ②는 $y = ${q}$. 그래서 ${bigger}의 $a$ 가 더 커요.${negative ? ' $a$ 가 음수일 때는 더 가파른 쪽이 오히려 더 작아요!' : ''}`,
+        q: `${eqTex(a)} 에서 $y = ${y}$ 일 때 $x$ 의 값은?`, answer: [String(x)], inputmode: 'text', prefix: '$x =$',
+        hint: `이번엔 $y$ 자리에 ${J(y, '을', '를')} 넣어요. $${y} = ${a} \\times x$`,
+        explain: `$y$ 자리에 ${J(y, '을', '를')} 넣으면 $${y} = ${a} \\times x$. 어떤 수에 ${J(a, '을', '를')} 곱해서 ${y}${jo(String(Math.abs(y)), '이', '가')} 되었으니 $x = ${y} \\div ${par(a)} = ${x}$`,
       };
     }
-    // through: 점 (k, m)을 지나는 정비례 그래프의 식
-    let a;
-    let k;
-    do { a = pick(nonzero([-3, -2, -1, 1, 2, 3])); k = pick([-2, -1, 1, 2, 3]); } while (Math.abs(a * k) > 9 || k === 1);
-    const m = a * k;
+    if (kind === 'through') {
+      let a;
+      let k;
+      do { a = pick([-3, -2, -1, 1, 2, 3]); k = pick([-2, -1, 2, 3]); } while (Math.abs(a * k) > 9);
+      const m = a * k;
+      return {
+        q: `점 $(${k}, ${m})$ ${jo(String(Math.abs(m)), '을', '를')} 지나는 정비례 $y = ax$ 의 그래프의 식은?`,
+        choices: eqChoices(a, [m]), answer: [eqTex(a)],
+        hint: '$y = ax$ 에 점의 $x$, $y$ 를 넣어 $a$ 를 구해요.',
+        explain: `$y = ax$ 에 $x = ${k}$, $y = ${m}$${jo(String(Math.abs(m)), '을', '를')} 넣으면 $${m} = a \\times ${par(k)}$. 그래서 $a = ${m} \\div ${par(k)} = ${a}$, 식은 ${eqTex(a)}`,
+      };
+    }
+    if (kind === 'onGraph') {
+      // 그래프 위의 점 고르기. 오답 = 부호 실수, x·y를 바꿔 씀, 곱하지 않고 더함
+      let a;
+      let k;
+      let wrong;
+      for (;;) {
+        a = pick([-4, -3, -2, 2, 3, 4]);
+        k = pick([-3, -2, -1, 1, 2, 3]);
+        wrong = [[k, -a * k], [a * k, k], [k, a + k]];
+        const keys = new Set([`${k},${a * k}`, ...wrong.map((p) => `${p[0]},${p[1]}`)]);
+        if (keys.size === 4 && wrong.every(([x, y]) => y !== a * x)) break;
+      }
+      const pt = ([x, y]) => `$(${x}, ${y})$`;
+      return {
+        q: `다음 중 ${eqTex(a)}의 그래프 위에 있는 점은?`, choices: shuffle([pt([k, a * k]), ...wrong.map(pt)]), answer: [pt([k, a * k])],
+        hint: '점의 $x$ 를 식에 넣었을 때 $y$ 가 똑같이 나오는지 확인해요.',
+        explain: `$x = ${k}$${jo(String(Math.abs(k)), '을', '를')} 넣으면 $y = ${a} \\times ${par(k)} = ${a * k}$. 그래서 ${pt([k, a * k])}${jo(String(Math.abs(a * k)), '이', '가')} 그래프 위에 있어요. ${pt([a * k, k])}${jo(String(Math.abs(k)), '은', '는')} $x$ 와 $y$ 를 바꿔 쓴 실수예요.`,
+      };
+    }
+    if (kind === 'word') {
+      const t = pick([
+        { what: '연필 한 자루에 {a}원이에요. 연필 $x$자루의 값을 $y$원이라고 할 때', a: pick([300, 500, 700, 800]) },
+        { what: '1분에 물이 {a} L씩 일정하게 나와요. $x$분 동안 나온 물의 양을 $y$ L라고 할 때', a: rnd(2, 9) },
+        { what: '한 시간에 {a} km를 가는 속력으로 $x$시간 동안 간 거리를 $y$ km라고 할 때', a: pick([4, 5, 40, 60, 80]) },
+      ]);
+      const a = t.a;
+      const ok = `$y = ${a}x$`;
+      return {
+        q: `${t.what.replace('{a}', a)}, $x$ 와 $y$ 사이의 관계를 식으로 나타내면?`,
+        choices: shuffle([ok, `$y = x + ${a}$`, `$x = ${a}y$`, `$y = \\dfrac{x}{${a}}$`]), answer: [ok],
+        hint: '$x$ 가 1, 2, 3일 때 $y$ 를 차례로 구해 봐요.',
+        explain: `$x$ 가 1, 2, 3이면 $y$ 는 ${a}, ${2 * a}, ${3 * a}. $y$ 는 항상 $x$ 의 ${a}배이니까 ${ok}. 정비례예요!`,
+      };
+    }
+    if (kind === 'twoStep') {
+      // ① 점으로 a 구하기 → ② 다른 x를 넣기
+      let a;
+      let k;
+      let x;
+      do { a = pick([-4, -3, -2, 2, 3, 4]); k = pick([1, 2, 3]); x = pick([-4, -3, -2, 2, 4, 5]); } while (x === k || Math.abs(a * k) > 12);
+      const m = a * k;
+      return {
+        q: `정비례 $y = ax$ 의 그래프가 점 $(${k}, ${m})$${jo(String(Math.abs(m)), '을', '를')} 지나요. $x = ${x}$ 일 때 $y$ 의 값은?`,
+        answer: [String(a * x)], inputmode: 'text', prefix: '$y =$',
+        hint: '먼저 점을 넣어 $a$ 를 구하고, 그다음 $x$ 를 넣어요.',
+        explain: `① 점을 넣으면 $${m} = a \\times ${k}$, 그래서 $a = ${a}$ ② 식 ${eqTex(a)}에 $x = ${x}$${jo(String(Math.abs(x)), '을', '를')} 넣으면 $y = ${a} \\times ${par(x)} = ${a * x}$`,
+      };
+    }
+    if (kind === 'findK') {
+      // 두 점 (p, ap), (k, ak)를 지날 때 k 구하기
+      let a;
+      let p;
+      let k;
+      do { a = pick([-4, -3, -2, 2, 3, 4]); p = pick([1, 2, 3]); k = pick([-3, -2, -1, 2, 3, 4]); } while (k === p || Math.abs(a * p) > 12 || Math.abs(a * k) > 16);
+      return {
+        q: `정비례 $y = ax$ 의 그래프가 두 점 $(${p}, ${a * p})$, $(k, ${a * k})$ 를 지나요. $k$ 의 값은?`.replace(' 를 ', ` ${jo(String(Math.abs(a * k)), '을', '를')} `),
+        answer: [String(k)], inputmode: 'text', prefix: '$k =$',
+        hint: '첫 번째 점으로 $a$ 를 구하고, 두 번째 점의 $y$ 를 넣어요.',
+        explain: `① $(${p}, ${a * p})$${jo(String(Math.abs(a * p)), '을', '를')} 넣으면 $a = ${a * p} \\div ${p} = ${a}$ ② ${eqTex(a)}에 $y = ${a * k}$${jo(String(Math.abs(a * k)), '을', '를')} 넣으면 $${a * k} = ${a} \\times k$, 그래서 $k = ${a * k} \\div ${par(a)} = ${k}$`,
+      };
+    }
+    if (kind === 'quadrant') {
+      const a = pick([-4, -3, -2, -1, 1, 2, 3, 4]);
+      const Q = ['제1사분면과 제3사분면', '제2사분면과 제4사분면', '제1사분면과 제2사분면', '제3사분면과 제4사분면'];
+      const ok = a > 0 ? Q[0] : Q[1];
+      return {
+        q: `${eqTex(a)}의 그래프가 지나는 곳은? (원점은 빼고 생각해요)`, choices: Q, answer: [ok],
+        hint: '$x = 1$ 과 $x = -1$ 을 넣어 점 두 개를 찾아봐요.',
+        explain: `$x = 1$ 이면 $y = ${a}$, $x = -1$ 이면 $y = ${-a}$. 점 $(1, ${a})$${jo(String(Math.abs(a)), '은', '는')} ${a > 0 ? '제1' : '제4'}사분면, $(-1, ${-a})$${jo(String(Math.abs(a)), '은', '는')} ${a > 0 ? '제3' : '제2'}사분면이에요. $a$ 가 ${a > 0 ? '양수이면 오른쪽 위로 올라가서 제1, 3사분면' : '음수이면 오른쪽 아래로 내려가서 제2, 4사분면'}을 지나요.`,
+      };
+    }
+    // compare: 두 그래프 중 a가 더 큰 것
+    const negative = Math.random() < 0.6;
+    const [p, q] = sample([1, 2, 3], 2).map((v) => (negative ? -v : v));
+    const bigger = p > q ? '①' : '②';
     return {
-      q: `점 $(${k}, ${m})$ 를 지나는 정비례 그래프의 식은?`.replace(' 를 ', ` ${jo(String(m), '을', '를')} `),
-      choices: eqChoices(a, [m]), answer: [eqTex(a)],
-      hint: '$y = ax$ 에 점의 $x$, $y$ 를 넣어 $a$ 를 구해요.',
-      explain: `$y = ax$ 에 $x = ${k}$, $y = ${m}$ 을 넣으면 $${m} = a \\times ${par(k)}$, 그래서 $a = ${a}$. 식은 ${eqTex(a)}`.replace(`$y = ${m}$ 을`, `$y = ${m}$ ${jo(String(m), '을', '를')}`),
+      q: '①, ②는 모두 정비례 $y = ax$ 의 그래프예요. $a$ 의 값이 더 큰 것은?',
+      figure: { type: 'graph', functions: [{ fn: `${p}*x`, label: '①', color: '#0f9a82' }, { fn: `${q}*x`, label: '②', color: '#cf643b' }] },
+      choices: ['①', '②', '같다', '알 수 없다'], answer: [bigger],
+      hint: '$x = 1$ 일 때의 $y$ 값이 바로 $a$ 예요.',
+      explain: `$x = 1$ 일 때 ①은 $y = ${p}$, ②는 $y = ${q}$. 그래서 ${bigger}의 $a$ 가 더 커요.${negative ? ' $a$ 가 음수일 때는 더 가파른 쪽이 오히려 더 작아요!' : ''}`,
     };
   }
 
@@ -402,15 +559,23 @@ const Generators = (() => {
       lab(`${diameter ? 2 * r : r} cm`, diameter ? -r / 2 : r / 2, Math.max(0.4, r * 0.12))],
   });
 
+  // 기본 = 공식에 바로 넣기 (직사각형 · 정사각형 · 삼각형)
+  // 응용 = 거꾸로 구하기 (넓이 → 길이), 원 (지름이면 반지름부터), 두 직사각형으로 나누기
+  // 도전 = 두 단계 (전체에서 빼기, 원의 일부, 직사각형 안의 삼각형)
+  const cmAns = (n) => [String(n), `${n}cm`];
   function planeArea(level) {
-    const kind = pick([['rect', 'square', 'rightTri'], ['tri', 'circle', 'rightTri'], ['diameter', 'sector', 'triInRect']][level]);
+    const kind = pick([
+      ['rect', 'square', 'rightTri', 'tri'],
+      ['reverseRect', 'reverseTri', 'circle', 'diameter', 'lshape'],
+      ['cut', 'sector', 'triInRect', 'lshapeCut'],
+    ][level]);
     if (kind === 'rect') {
-      const w = rnd(3, 8), h = rnd(2, 6);
+      const w = rnd(3, 9), h = rnd(2, 6);
       return { q: '직사각형의 넓이는 몇 cm²일까요?', figure: rectFig(w, h), answer: cm2(w * h), suffix: 'cm²', hint: '가로 × 세로',
         explain: `가로 × 세로 = $${w} \\times ${h} = ${w * h}$, 그래서 ${w * h} cm²예요.` };
     }
     if (kind === 'square') {
-      const n = rnd(2, 6);
+      const n = rnd(2, 7);
       const f = rectFig(n, n);
       f.shapes = [f.shapes[0], { right: [[n, 0], [0, 0], [0, n]] }, f.shapes[1]];
       return { q: '정사각형의 넓이는 몇 cm²일까요?', figure: f, answer: cm2(n * n), suffix: 'cm²', hint: '정사각형은 가로와 세로가 같아요.',
@@ -441,7 +606,66 @@ const Generators = (() => {
         q: inRect ? '직사각형 안에 색칠한 삼각형의 넓이는 몇 cm²일까요?' : '삼각형의 넓이는 몇 cm²일까요?', suffix: 'cm²', answer: cm2((b * h) / 2),
         hint: inRect ? '삼각형의 높이는 직사각형의 세로와 같아요.' : '밑변 × 높이 ÷ 2',
         figure: { type: 'geometry', box: [-0.9, h + 1.0, b + (inRect ? 1.9 : 1.0), -1.1], shapes },
-        explain: `${inRect ? `밑변은 ${b}, 높이는 직사각형의 세로와 같은 ${h}. ` : ''}$${b} \\times ${h} \\div 2 = ${(b * h) / 2}$, 그래서 ${(b * h) / 2} cm²예요.`,
+        explain: inRect
+          ? `① 밑변은 ${b} cm, 높이는 꼭짓점에서 밑변까지의 거리라서 직사각형의 세로와 같은 ${h} cm ② $${b} \\times ${h} \\div 2 = ${(b * h) / 2}$, 그래서 ${(b * h) / 2} cm²예요. 직사각형 넓이의 딱 절반이에요!`
+          : `$${b} \\times ${h} \\div 2 = ${(b * h) / 2}$, 그래서 ${(b * h) / 2} cm²예요.`,
+      };
+    }
+    if (kind === 'reverseRect') {
+      const w = rnd(3, 9), h = rnd(2, 7);
+      const f = rectFig(w, h);
+      f.shapes[2] = lab('? cm', w + 0.85, h / 2);
+      return { q: `넓이가 ${w * h} cm²인 직사각형이에요. 세로는 몇 cm일까요?`, figure: f, answer: cmAns(h), suffix: 'cm',
+        hint: '가로 × 세로 = 넓이. 가로에 무엇을 곱하면 넓이가 될까요?',
+        explain: `가로 × 세로 = 넓이니까 $${w} \\times (세로) = ${w * h}$. 그래서 세로 $= ${w * h} \\div ${w} = ${h}$, ${h} cm예요.` };
+    }
+    if (kind === 'reverseTri') {
+      let b;
+      let h;
+      do { b = rnd(3, 8); h = rnd(2, 7); } while ((b * h) % 2);
+      const apex = rnd(1, b - 1);
+      return {
+        q: `넓이가 ${(b * h) / 2} cm²인 삼각형이에요. 높이는 몇 cm일까요?`, answer: cmAns(h), suffix: 'cm',
+        figure: { type: 'geometry', box: [-0.9, h + 1.0, b + 1.0, -1.1],
+          shapes: [{ polygon: [[0, 0], [b, 0], [apex, h]] }, { segment: [[apex, h], [apex, 0]], dash: true }, { right: [[b, 0], [apex, 0], [apex, h]] },
+            lab(`${b} cm`, b / 2, -0.55), lab('? cm', apex + 0.7, h / 2)] },
+        hint: '밑변 × 높이 ÷ 2 = 넓이. ÷ 2를 하기 전에는 얼마였을까요?',
+        explain: `① 밑변 × 높이 ÷ 2 = ${(b * h) / 2} 이니까, 2로 나누기 전 밑변 × 높이는 $${(b * h) / 2} \\times 2 = ${b * h}$ ② $${b} \\times (높이) = ${b * h}$, 그래서 높이 $= ${b * h} \\div ${b} = ${h}$, ${h} cm예요.`,
+      };
+    }
+    if (kind === 'lshape' || kind === 'lshapeCut') {
+      // ㄱ자 모양: 큰 직사각형 w × h에서 오른쪽 위 (w - w2) × (h - h1)이 빠진 모양
+      let w, h, w2, h1;
+      do { w = rnd(5, 9); h = rnd(4, 7); w2 = rnd(2, w - 2); h1 = rnd(2, h - 2); } while (w * h > 60);
+      const cut = kind === 'lshapeCut';
+      const area = w * h - (w - w2) * (h - h1);
+      // 응용: 네 변의 길이를 모두 보여 주고 두 직사각형으로 나누기. 도전: 바깥 길이와 빠진 부분 길이를 보여 주고 큰 직사각형에서 빼기
+      const labels = cut
+        ? [lab(`${w} cm`, w / 2, -0.55), lab(`${h} cm`, -0.75, h / 2), lab(`${w - w2} cm`, (w + w2) / 2, h + 0.45), lab(`${h - h1} cm`, w + 0.85, (h + h1) / 2)]
+        : [lab(`${w} cm`, w / 2, -0.55), lab(`${h} cm`, -0.75, h / 2), lab(`${w2} cm`, w2 / 2, h + 0.45), lab(`${h1} cm`, w + 0.85, h1 / 2)];
+      const shapes = [{ polygon: [[0, 0], [w, 0], [w, h1], [w2, h1], [w2, h], [0, h]] }, ...labels];
+      if (cut) shapes.unshift({ polygon: [[w2, h1], [w, h1], [w, h], [w2, h]], fill: false, dash: true });
+      return {
+        q: '색칠한 도형의 넓이는 몇 cm²일까요? (모든 모서리는 직각이에요)', suffix: 'cm²', answer: cm2(area),
+        figure: { type: 'geometry', box: [-1.6, h + 1.0, w + 1.9, -1.1], shapes },
+        hint: cut ? '큰 직사각형 전체에서 빠진 직사각형을 빼요.' : '직사각형 두 개로 나누어 생각해요.',
+        explain: cut
+          ? `① 큰 직사각형: $${w} \\times ${h} = ${w * h}$ ② 빠진 부분: $${w - w2} \\times ${h - h1} = ${(w - w2) * (h - h1)}$ ③ $${w * h} - ${(w - w2) * (h - h1)} = ${area}$, 그래서 ${area} cm²예요.`
+          : `가로로 잘라 두 직사각형으로 나눠요. ① 아래: $${w} \\times ${h1} = ${w * h1}$ ② 위: 가로 ${w2}, 세로 $${h} - ${h1} = ${h - h1}$ 이니까 $${w2} \\times ${h - h1} = ${w2 * (h - h1)}$ ③ 더하면 $${w * h1} + ${w2 * (h - h1)} = ${area}$, 그래서 ${area} cm²예요.`,
+      };
+    }
+    if (kind === 'cut') {
+      // 직사각형에서 모서리 삼각형을 잘라낸 모양
+      let w, h, p, q;
+      do { w = rnd(5, 9); h = rnd(4, 7); p = rnd(2, w - 2); q = rnd(2, h - 2); } while ((p * q) % 2);
+      const area = w * h - (p * q) / 2;
+      return {
+        q: '직사각형에서 모서리의 직각삼각형을 잘라 냈어요. 남은 색칠한 부분의 넓이는 몇 cm²일까요?', suffix: 'cm²', answer: cm2(area),
+        figure: { type: 'geometry', box: [-1.6, h + 1.0, w + 1.9, -1.1],
+          shapes: [{ polygon: [[w - p, h], [w, h], [w, h - q]], fill: false, dash: true }, { polygon: [[0, 0], [w, 0], [w, h - q], [w - p, h], [0, h]] },
+            lab(`${w} cm`, w / 2, -0.55), lab(`${h} cm`, -0.75, h / 2), lab(`${p} cm`, w - p / 2, h + 0.45), lab(`${q} cm`, w + 0.85, h - q / 2)] },
+        hint: '직사각형 전체에서 잘라 낸 삼각형을 빼요.',
+        explain: `① 직사각형 전체: $${w} \\times ${h} = ${w * h}$ ② 잘라 낸 직각삼각형: $${p} \\times ${q} \\div 2 = ${(p * q) / 2}$ ③ $${w * h} - ${(p * q) / 2} = ${area}$, 그래서 ${area} cm²예요.`,
       };
     }
     if (kind === 'circle' || kind === 'diameter') {
@@ -473,7 +697,7 @@ const Generators = (() => {
         shapes: [{ circle: [0, 0], r, fill: false, dash: true }, { sector: [0, 0], r, from: 0, to: half ? 180 : 90 },
           ...(half ? [] : [{ right: [[r, 0], [0, 0], [0, r]] }]), lab(`${r} cm`, r / 2, -0.45)] },
       choices: shuffle(choices), answer: [piTex(right)], hint: '원 전체의 넓이부터 구해요.',
-      explain: `원 전체는 $\\pi \\times ${r} \\times ${r} = ${full}\\pi$. 그중 ${half ? '2분의 1' : '4분의 1'}이니까 $${full}\\pi \\div ${half ? 2 : 4} = ${right}\\pi$예요.`,
+      explain: `① 원 전체는 $\\pi \\times ${r} \\times ${r} = ${full}\\pi$ ② 그중 ${half ? '2분의 1' : '4분의 1'}이니까 $${full}\\pi \\div ${half ? 2 : 4} = ${right}\\pi$예요.`,
     };
   }
 
