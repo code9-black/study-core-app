@@ -53,6 +53,23 @@ const Checks = (() => {
     return (r[1] - l[1]) / (l[0] - r[0]);
   }
 
+  const isPrime = (n) => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  // '2^3 \times 3^2' → [[2, 3], [3, 2]]. 곱셈 모양이 아니면 null
+  function factors(tex) {
+    const parts = String(tex).replace(/\$/g, '').replace(/\s/g, '').split(/\\times|×/);
+    const out = [];
+    for (const p of parts) {
+      const m = p.match(/^(\d+)(?:\^\{?(\d+)\}?)?$/);
+      if (!m) return null;
+      out.push([+m[1], m[2] ? +m[2] : 1]);
+    }
+    return out;
+  }
+  const isFactorization = (tex, n) => {
+    const f = factors(tex);
+    return !!f && f.every(([p]) => isPrime(p)) && f.reduce((v, [p, e]) => v * p ** e, 1) === n;
+  };
+
   // 정답을 직접 다시 계산해 볼 수 있는 수학 문제
   function recompute(q) {
     // 문장제 · 괄호 문제는 생성기가 식(check_eq)을 함께 넘긴다. 문제 전체가 방정식 하나이면 그 식을 푼다
@@ -66,6 +83,10 @@ const Checks = (() => {
     const nDiv = (n) => { let c = 0; for (let i = 1; i <= n; i++) if (n % i === 0) c++; return c; };
     const dm = t.match(/^(\d+)의약수는몇개/);
     if (dm) return nDiv(+dm[1]);
+    const pw = t.match(/^\$(\d+)\^(\d+)\$의값은/);
+    if (pw) return (+pw[1]) ** (+pw[2]);
+    const rv = t.match(/^\$([^$]+)\$[은는]어떤수를소인수분해한것/);
+    if (rv) { const f = factors(rv[1]); if (f) return f.reduce((v, [p, e]) => v * p ** e, 1); }
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
     m = t.match(/^\$(-?\d+)=x\+(\d+)\$$/);
@@ -119,9 +140,14 @@ const Checks = (() => {
     // 소수 · 합성수 고르기: 보기 중 조건에 맞는 수가 정답 하나뿐인지 직접 확인
     const pm = plain(q.q).match(/^다음중(소수|합성수)는\?$/);
     if (pm && t === 'choice' && (q.choices || []).every((c) => /^\d+$/.test(c))) {
-      const prime = (n) => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
-      const fit = q.choices.filter((c) => (pm[1] === '소수' ? prime(+c) : +c > 1 && !prime(+c)));
+      const fit = q.choices.filter((c) => (pm[1] === '소수' ? isPrime(+c) : +c > 1 && !isPrime(+c)));
       if (fit.length !== 1 || norm(fit[0]) !== norm((q.answer || [])[0])) issues.push(`검산 불일치: 조건에 맞는 보기는 ${fit.join(', ') || '없음'}`);
+    }
+    // 소인수분해 고르기: 소수끼리의 곱이면서 값이 맞는 보기가 정답 하나뿐인지
+    const fm = plain(q.q).match(/^(\d+)[을를]소인수분해한것은\?$/);
+    if (fm && t === 'choice') {
+      const fit = (q.choices || []).filter((c) => isFactorization(c, +fm[1]));
+      if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 올바른 소인수분해 보기는 ${fit.join(', ') || '없음'}`);
     }
     const calc = recompute(q);
     if (calc !== null && (q.answer || []).length && norm(q.answer[0]) !== String(calc)) {

@@ -245,6 +245,143 @@ const Generators = (() => {
       explain: `약수가 3개인 수는 소수를 두 번 곱한 수예요: ${sq.map((v) => `$${v} = ${Math.sqrt(v)} \\times ${Math.sqrt(v)}$`).join(', ')}. 예를 들어 ${sq[sq.length - 1]}의 약수는 ${divisors(sq[sq.length - 1]).join(', ')}. ${n}보다 작은 것은 ${sq.length}개예요.` };
   }
 
+  // ---------- 수학: 소인수분해 (거듭제곱 포함) ----------
+  // 기본 = 거듭제곱으로 쓰기 · 값 구하기, 작은 수 소인수분해 고르기
+  // 응용 = 거꾸로 (소인수분해 → 수), 지수 읽기, 소인수 모두 고르기, 큰 수 소인수분해
+  // 도전 = 두 단계 (제곱수 만들기: 곱하기 · 나누기, 빈칸을 나눗셈으로 찾아 거듭제곱으로)
+  const factorize = (n) => {
+    const f = [];
+    for (let p = 2; n > 1; p++) {
+      let e = 0;
+      while (n % p === 0) { n /= p; e++; }
+      if (e) f.push([p, e]);
+    }
+    return f;
+  };
+  const powTex = (p, e) => (e === 1 ? `${p}` : `${p}^${e}`);
+  const facTex = (f) => f.map(([p, e]) => powTex(p, e)).join(' \\times ');
+  const valueOf = (f) => f.reduce((v, [p, e]) => v * p ** e, 1);
+  const repeatTex = (p, e) => Array(e).fill(p).join(' \\times ');
+  // 나눗셈 과정: 60 → 2로 30, 2로 15, 3으로 5
+  const ladder = (n) => {
+    const steps = [];
+    let m = n;
+    for (const [p, e] of factorize(n)) for (let i = 0; i < e; i++) { if (m === p) break; steps.push(`${m} \\div ${p} = ${m / p}`); m /= p; }
+    return steps;
+  };
+  // 소인수분해 보기 4개: 정답 + 학생 실수 (소수가 아닌 수가 섞임, 지수를 빼먹음, 지수를 바꿔 씀, 하나 더 곱함)
+  function factorChoices(n) {
+    const f = factorize(n);
+    const ok = `$${facTex(f)}$`;
+    const cands = [];
+    const p0 = f[0][0];
+    if (!isPrime(n / p0)) cands.push(`$${p0} \\times ${n / p0}$`);
+    if (f.some(([, e]) => e > 1)) cands.push(`$${f.map(([p]) => p).join(' \\times ')}$`);
+    if (f.length > 1 && f[0][1] !== f[1][1]) cands.push(`$${facTex([[f[0][0], f[1][1]], [f[1][0], f[0][1]], ...f.slice(2)])}$`);
+    cands.push(`$${facTex(f.map(([p, e], i) => [p, i === f.length - 1 ? e + 1 : e]))}$`);
+    cands.push(`$${facTex(f.map(([p, e], i) => [p, i === 0 ? e + 1 : e]))}$`);
+    const d = divisors(n).filter((x) => x > 3 && x < n && !isPrime(x) && !isPrime(n / x));
+    if (d.length) cands.push(`$${d[0]} \\times ${n / d[0]}$`);
+    const choices = [ok];
+    for (const c of cands) if (choices.length < 4 && !choices.includes(c)) choices.push(c);
+    return { ok, choices: shuffle(choices), f };
+  }
+  const SMALL_N = [12, 18, 20, 24, 28, 36, 40, 44, 45, 48, 50, 54, 56, 63, 72, 75, 80];
+  const BIG_N = [84, 90, 96, 108, 120, 126, 135, 140, 150, 168, 180, 196, 200, 225, 252];
+  function primeFactor(level) {
+    const kind = pick([
+      ['powWrite', 'powValue', 'factorPick', 'factorPick'],
+      ['reverse', 'exponent', 'factorsList', 'bigPick'],
+      ['squareMul', 'squareDiv', 'missing'],
+    ][level]);
+    if (kind === 'powWrite') {
+      const p = pick([2, 3, 5, 7]), e = rnd(3, 5); // 2번 곱하기는 보기 4개를 만들기 어려워 3번부터
+      const cands = [`$${p}^${e}$`, `$${e}^${p}$`, `$${p} \\times ${e}$`, `$${p}^${e + 1}$`, `$${p}^${e - 1}$`];
+      const choices = [];
+      for (const c of cands) if (choices.length < 4 && !choices.includes(c) && !(c === `$${p}^${e - 1}$` && e - 1 < 2)) choices.push(c);
+      return { q: `$${repeatTex(p, e)}$${jo(String(p), '을', '를')} 거듭제곱으로 나타내면?`, choices: shuffle(choices), answer: [`$${p}^${e}$`],
+        hint: '곱한 수가 아래(밑), 곱한 횟수가 오른쪽 위(지수)!',
+        explain: `${p}${jo(String(p), '을', '를')} ${e}번 곱했으니 밑은 ${p}, 지수는 ${e} → $${p}^${e}$. ${p} × ${e}${jo(String(e), '이', '가')} 아니라 ${p}${jo(String(p), '을', '를')} ${e}번 곱한 거예요.`,
+        prompt: '거듭제곱으로 나타내기' };
+    }
+    if (kind === 'powValue') {
+      let p, e;
+      do { p = rnd(2, 5); e = rnd(2, 4); } while (p ** e > 125);
+      return { q: `$${p}^${e}$의 값은?`, answer: [String(p ** e)],
+        hint: `${p}${jo(String(p), '을', '를')} ${e}번 곱해요. ${p} × ${e}${jo(String(e), '이', '가')} 아니에요!`,
+        explain: `$${p}^${e} = ${repeatTex(p, e)} = ${p ** e}$. $${p} \\times ${e} = ${p * e}$${jo(String(p * e), '은', '는')} 흔한 실수예요.` };
+    }
+    if (kind === 'factorPick' || kind === 'bigPick') {
+      const n = pick(kind === 'factorPick' ? SMALL_N : BIG_N);
+      const { ok, choices } = factorChoices(n);
+      const steps = ladder(n);
+      return { q: `${n}${jo(String(n), '을', '를')} 소인수분해한 것은?`, choices, answer: [ok],
+        hint: '가장 작은 소수 2부터 나누어 봐요. 몫이 소수가 될 때까지!',
+        explain: `① 소수로 계속 나누기: $${steps.join('$, $')}$ ② 나눈 소수와 마지막 몫을 모두 곱하면 $${n} = ${factorize(n).map(([p, e]) => repeatTex(p, e)).join(' \\times ')}$ ③ 같은 수는 거듭제곱으로: ${ok}. 소인수분해는 소수끼리만 곱해야 해요.`,
+        prompt: '소인수분해' };
+    }
+    if (kind === 'reverse') {
+      const n = pick([...SMALL_N, ...BIG_N.slice(0, 6)]);
+      const f = factorize(n);
+      // 조사는 마지막 소리 기준: '…× 3은', '…× 3의 제곱은'(지수가 있으면 항상 '은')
+      const [lp, le] = f[f.length - 1];
+      return { q: `$${facTex(f)}$${le > 1 ? '은' : jo(String(lp), '은', '는')} 어떤 수를 소인수분해한 것일까요?`, answer: [String(n)],
+        hint: '거듭제곱을 먼저 계산하고, 모두 곱해요.',
+        explain: `① 거듭제곱 먼저: ${f.filter(([, e]) => e > 1).map(([p, e]) => `$${powTex(p, e)} = ${p ** e}$`).join(', ')} ② 모두 곱하면 $${f.map(([p, e]) => p ** e).join(' \\times ')} = ${n}$` };
+    }
+    if (kind === 'exponent') {
+      const n = pick([...SMALL_N, ...BIG_N].filter((v) => factorize(v).length >= 2));
+      const f = factorize(n);
+      const [p, e] = pick(f);
+      return { q: `${n}${jo(String(n), '을', '를')} 소인수분해했을 때, 소인수 ${p}의 지수는?`, answer: [String(e)],
+        hint: `${n}${jo(String(n), '을', '를')} ${p}${ro(p)} 몇 번 나눌 수 있는지 세어 봐요.`,
+        explain: `$${n} = ${facTex(f)}$. ${p}${jo(String(p), '이', '가')} ${e}번 곱해져 있으니 지수는 ${e}${ieyo(e)}.` };
+    }
+    if (kind === 'factorsList') {
+      const n = pick([...SMALL_N, ...BIG_N].filter((v) => factorize(v).some(([, e]) => e > 1)));
+      const f = factorize(n);
+      const ok = f.map(([p]) => p).join(', ');
+      const repeated = f.flatMap(([p, e]) => Array(e).fill(p)).join(', ');
+      const withOne = `1, ${ok}`;
+      const divs = divisors(n).filter((d) => d > 1 && d < n).slice(0, f.length + 2).join(', ');
+      const cands = [repeated, withOne, divs, f.map(([p]) => p).concat([f[f.length - 1][0] + (f[f.length - 1][0] === 2 ? 1 : 2)]).filter((v, i, a) => a.indexOf(v) === i).join(', ')];
+      const choices = [ok];
+      for (const c of cands) if (choices.length < 4 && !choices.includes(c)) choices.push(c);
+      return { q: `${n}의 소인수를 모두 고르면?`, choices: shuffle(choices), answer: [ok],
+        hint: '소인수 = 약수 중에서 소수인 것. 같은 수는 한 번만 써요.',
+        explain: `$${n} = ${facTex(f)}$. 소인수는 이 식에 나오는 서로 다른 소수 ${ok}${ieyo(f[f.length - 1][0])}. 1은 소수가 아니고, 같은 수는 한 번만 써요.` };
+    }
+    if (kind === 'squareMul' || kind === 'squareDiv') {
+      // n = k × m², k = 지수가 홀수인 소인수들의 곱
+      let n, f, k;
+      do { n = pick([12, 18, 20, 24, 27, 28, 45, 48, 50, 54, 63, 72, 75, 80, 90, 98, 108, 112, 120, 147, 150]); f = factorize(n); k = f.filter(([, e]) => e % 2).reduce((v, [p]) => v * p, 1); } while (k === 1);
+      const mul = kind === 'squareMul';
+      const result = mul ? n * k : n / k;
+      const r = Math.round(Math.sqrt(result));
+      return { q: `${mul ? `${n}에 될 수 있는 대로 작은 자연수를 곱해서` : `${n}${jo(String(n), '을', '를')} 될 수 있는 대로 작은 자연수로 나누어서`} 어떤 자연수의 제곱이 되게 하려고 해요. ${mul ? '곱할' : '나눌'} 수는?`, answer: [String(k)],
+        hint: '먼저 소인수분해! 어떤 수의 제곱이 되려면 모든 지수가 짝수여야 해요.',
+        explain: `① $${n} = ${facTex(f)}$ ② 제곱수가 되려면 지수가 모두 짝수여야 해요. 지수가 홀수인 소인수: ${f.filter(([, e]) => e % 2).map(([p]) => p).join(', ')} ③ 그래서 ${mul ? '곱할' : '나눌'} 수는 ${k}${ieyo(k)}. $${n} ${mul ? '\\times' : '\\div'} ${k} = ${result} = ${r}^2$` };
+    }
+    // missing: □ × 3² = 72 → □ = 8 = 2³
+    let n, f;
+    do { n = pick([24, 40, 48, 54, 56, 72, 80, 88, 96, 108, 135, 200]); f = factorize(n); } while (f.length < 2);
+    const known = f[f.length - 1];
+    const rest = f.slice(0, -1);
+    const restVal = valueOf(rest);
+    const okTex = `$${facTex(rest)}$`;
+    // 오답: 지수를 하나 더 씀, 나누지 않고 전체를 소인수분해함, 밑과 지수를 바꿔 씀, 하나 덜 씀
+    const cands = [`$${facTex(rest.map(([p, e]) => [p, e + 1]))}$`, `$${facTex(f)}$`,
+      ...rest.filter(([p, e]) => e > 1 && e !== p).map(() => `$${facTex(rest.map(([p, e]) => (e > 1 ? [e, p] : [p, e])))}$`),
+      `$${facTex(rest.map(([p, e]) => [p, Math.max(1, e - 1)]))}$`, `$${facTex([...rest, [known[0], 1]])}$`];
+    const choices = [okTex];
+    for (const c of cands) if (choices.length < 4 && !choices.includes(c)) choices.push(c);
+    if (choices.length < 4) return primeFactor(2);
+    return { q: `$\\square \\times ${powTex(known[0], known[1])} = ${n}$ 에서 $\\square$에 알맞은 수를 소인수분해한 꼴로 나타내면?`, choices: shuffle(choices), answer: [okTex],
+      hint: '먼저 나눗셈으로 □를 구하고, 그 수를 소인수분해해요.',
+      explain: `① ${known[1] > 1 ? `$${powTex(known[0], known[1])} = ${known[0] ** known[1]}$ 이니까 ` : ''}$\\square = ${n} \\div ${known[0] ** known[1]} = ${restVal}$ ② $${restVal} = ${facTex(rest)}$. 그래서 ${okTex}`,
+      prompt: '알맞은 것 고르기' };
+  }
+
   // ---------- 영어 공통 재료 ----------
   // 주어: n(0 = I·You, 1 = 딱 1명, 2 = 여러 명), who(어울리는 동사구: kid 학생·아이, adult 어른, any 누구나)
   const SUBJECTS = [
@@ -850,7 +987,7 @@ const Generators = (() => {
   }
 
   const GENS = {
-    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite,
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor,
     'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 

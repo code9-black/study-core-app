@@ -9,7 +9,7 @@ for (const f of ['js/checks.js', 'js/generators.js']) {
 }
 let total = 0;
 const bad = [];
-for (const g of ['linear-eq', 'proportion', 'plane-area', 'prime-composite', 'third-person', 'do-does']) {
+for (const g of ['linear-eq', 'proportion', 'plane-area', 'prime-composite', 'prime-factor', 'third-person', 'do-does']) {
   for (let level = 0; level < 3; level++) {
     const items = vm.runInContext(`Generators.make('${g}', ${level}, 150).items`, ctx);
     total += items.length;

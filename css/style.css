@@ -47,6 +47,9 @@ body {
   font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
+  /* 한국어는 낱말 중간에서 줄을 바꾸지 않는다 (거 / 듭제곱 X). 너무 긴 낱말만 어쩔 수 없이 나눔 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   line-height: 1.6;
   letter-spacing: -0.01em;
   -webkit-tap-highlight-color: transparent;
