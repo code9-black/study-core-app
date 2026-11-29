@@ -447,7 +447,7 @@ const Generators = (() => {
       const ea = ps.map(() => rnd(1, 3)), eb = ps.map(() => rnd(1, 3));
       if (ps.every((_, i) => ea[i] === eb[i])) return gcdGen(1);
       // 한 소인수는 한쪽에만 있게 해서 '공통'을 고르게 만든다
-      const only = rnd(0, ps.length - 1), side = Math.random() < 0.5;
+      const only = ps.length === 3 ? rnd(0, 2) : -1, side = Math.random() < 0.5; // 소인수가 셋일 때만 하나를 한쪽에서 뺀다
       const fa = ps.map((p, i) => [p, side && i === only ? 0 : ea[i]]).filter(([, e]) => e);
       const fb = ps.map((p, i) => [p, !side && i === only ? 0 : eb[i]]).filter(([, e]) => e);
       const common = ps.filter((p) => fa.some(([q]) => q === p) && fb.some(([q]) => q === p));
@@ -517,6 +517,145 @@ const Generators = (() => {
       explain: `① 한 변은 ${b}${wa(b)} ${a}${jo(String(a), '을', '를')} 모두 나누어떨어지게 해야 하고, 가장 크게 → 최대공약수 ${g} cm ② 가로로 $${b} \\div ${g} = ${b / g}$장, 세로로 $${a} \\div ${g} = ${a / g}$장 ③ 모두 $${b / g} \\times ${a / g} = ${n}$장`,
       // 그림은 직사각형만 (잘린 칸을 그리면 답이 보인다)
       figure: (() => { const f = rectFig(b / g, a / g); f.shapes[1].label = `${b} cm`; f.shapes[2].label = `${a} cm`; return f; })() };
+  }
+
+  // ---------- 수학: 최소공배수 ----------
+  // 기본 = 두 수의 최소공배수, 공배수가 아닌 것 고르기
+  // 응용 = 소인수분해 꼴의 최소공배수, 세 수의 최소공배수, 범위 안 공배수 개수, 최대공약수 · 최소공배수 함께 고르기
+  // 도전 = 문장제 두 단계 (동시에 출발하는 시각, 가장 작은 정사각형 → 카드 몇 장, 톱니바퀴 몇 바퀴)
+  const lcm2 = (a, b) => (a / gcd2(a, b)) * b;
+  // 나눗셈: 함께 나눈 소수 × 남은 몫
+  function lcmLadder(nums) {
+    const used = [];
+    let cur = [...nums];
+    const steps = [];
+    for (let p = 2; p <= Math.max(...cur); p++) {
+      // 세 수일 때는 두 수 이상을 나누는 소수로 나눈다 (못 나누는 수는 그대로 내려씀)
+      while (isPrime(p) && cur.filter((v) => v % p === 0).length >= 2) {
+        cur = cur.map((v) => (v % p === 0 ? v / p : v));
+        steps.push(`${p}${ro(p)} 나누기 → ${cur.join(', ')}`);
+        used.push(p);
+      }
+    }
+    const all = [...used, ...cur.filter((v) => v > 1)];
+    const prod = all.reduce((x, y) => x * y, 1);
+    const text = `${steps.map((s, i) => `${'①②③④⑤⑥'[i]} ${s}`).join(' ')}. 더 함께 나눌 수 없어요. 최소공배수는 나눈 수와 남은 몫을 모두 곱해요: $${all.join(' \\times ')} = ${prod}$`;
+    return { prod, text };
+  }
+  function lcmPair(maxL) {
+    for (;;) {
+      const g = rnd(2, 6), m = rnd(1, 5), k = rnd(2, 7);
+      if (m === k || gcd2(m, k) !== 1) continue;
+      const [a, b] = m < k ? [g * m, g * k] : [g * k, g * m];
+      if (a === g && Math.random() < 0.7) continue;
+      if (g * m * k <= maxL) return [a, b, g * m * k, g];
+    }
+  }
+  function lcmGen(level) {
+    const kind = pick([
+      ['two', 'two', 'notMultiple'],
+      ['factored', 'three', 'countUpTo', 'both'],
+      ['bus', 'card', 'gear'],
+    ][level]);
+    if (kind === 'two') {
+      const [a, b, L] = lcmPair(90);
+      return { q: `${a}${wa(a)} ${b}의 최소공배수는?`, answer: [String(L)],
+        hint: '함께 나눌 수 있는 소수로 나누고, 나눈 수와 남은 몫을 모두 곱해요.',
+        explain: `${lcmLadder([a, b]).text}. 최소공배수는 ${L}${ieyo(L)}.` };
+    }
+    if (kind === 'notMultiple') {
+      const [a, b, L] = lcmPair(36);
+      const commons = [L, 2 * L, 3 * L, 4 * L];
+      // 오답 후보: 한 수의 배수지만 다른 수의 배수는 아닌 것
+      const onlyOne = [];
+      for (let v = Math.min(a, b) * 2; v <= 4 * L; v += 1) if ((v % a === 0) !== (v % b === 0) && v !== a && v !== b) onlyOne.push(v);
+      if (!onlyOne.length) return lcmGen(0);
+      const wrong = pick(onlyOne);
+      const choices = [...sample(commons, 3), wrong].sort((x, y) => x - y).map(String);
+      const inA = wrong % a === 0;
+      return { q: `다음 중 ${a}${wa(a)} ${b}의 공배수가 아닌 것은?`, choices, answer: [String(wrong)],
+        hint: '공배수는 두 수로 모두 나누어떨어지는 수예요. 최소공배수의 배수만 공배수!',
+        explain: `$${wrong} \\div ${inA ? a : b}$${jo(String(inA ? a : b), '은', '는')} 나누어떨어지지만 $${wrong} \\div ${inA ? b : a}$${jo(String(inA ? b : a), '은', '는')} 나누어떨어지지 않아요. 공배수는 최소공배수 ${L}의 배수 ${commons.join(', ')}, …예요.` };
+    }
+    if (kind === 'factored') {
+      // 모든 소인수를 큰 지수로. 오답 = 작은 지수(최대공약수와 헷갈림), 공통 소인수만, 지수를 더함
+      const ps = sample([2, 3, 5, 7], rnd(2, 3)).sort((x, y) => x - y);
+      const only = ps.length === 3 ? rnd(0, 2) : -1, side = Math.random() < 0.5; // 소인수가 셋일 때만 하나를 한쪽에서 뺀다
+      const fa = ps.map((p, i) => [p, side && i === only ? 0 : rnd(1, 3)]).filter(([, e]) => e);
+      const fb = ps.map((p, i) => [p, !side && i === only ? 0 : rnd(1, 3)]).filter(([, e]) => e);
+      const ex = (f, p) => (f.find(([q]) => q === p) || [p, 0])[1];
+      const common = ps.filter((p) => ex(fa, p) && ex(fb, p));
+      if (!common.length || common.every((p) => ex(fa, p) === ex(fb, p))) return lcmGen(1);
+      const L = ps.map((p) => [p, Math.max(ex(fa, p), ex(fb, p))]);
+      const small = common.map((p) => [p, Math.min(ex(fa, p), ex(fb, p))]);
+      const commonBig = common.map((p) => [p, Math.max(ex(fa, p), ex(fb, p))]);
+      const sum = ps.map((p) => [p, ex(fa, p) + ex(fb, p)]);
+      const ok = `$${facTex(L)}$`;
+      const choices = [ok];
+      for (const f of [small, commonBig, sum, ps.map((p) => [p, Math.min(ex(fa, p) || 9, ex(fb, p) || 9)])]) {
+        const c = `$${facTex(f)}$`;
+        if (choices.length < 4 && !choices.includes(c) && valueOf(f) !== valueOf(L)) choices.push(c);
+      }
+      if (choices.length < 4) return lcmGen(1);
+      return { q: `$${facTex(fa)}$${joF(fa, '과', '와')} $${facTex(fb)}$의 최소공배수는?`, choices: shuffle(choices), answer: [ok],
+        hint: '두 식에 나오는 소인수를 모두, 지수는 큰 쪽으로!',
+        explain: `① 나오는 소인수는 모두: ${ps.join(', ')} ② 지수는 큰 쪽: ${L.map(([p, e]) => `$${powTex(p, e)}$`).join(', ')} ③ 최소공배수는 ${ok}. 공통인 것만 작은 지수로 고르면 최대공약수예요.` };
+    }
+    if (kind === 'three') {
+      let ns, L;
+      do { ns = sample([2, 3, 4, 5, 6, 8, 9, 10, 12, 15], 3).sort((x, y) => x - y); L = lcm2(lcm2(ns[0], ns[1]), ns[2]); } while (L > 120 || L === ns[2]);
+      return { q: `${ns[0]}, ${ns[1]}, ${ns[2]}의 최소공배수는?`, answer: [String(L)],
+        hint: '두 수 이상을 나눌 수 있는 소수로 나눠요. 못 나누는 수는 그대로 내려써요.',
+        explain: `${lcmLadder(ns).text}. 최소공배수는 ${L}${ieyo(L)}.` };
+    }
+    if (kind === 'countUpTo') {
+      const [a, b, L] = lcmPair(40);
+      const lim = pick([100, 150, 200]);
+      const n = Math.floor(lim / L);
+      if (n < 2) return lcmGen(1);
+      return { q: `${a}${wa(a)} ${b}의 공배수 중에서 ${lim} 이하인 수는 모두 몇 개일까요?`, answer: [String(n), `${n}개`], suffix: '개',
+        hint: '공배수는 최소공배수의 배수예요. 먼저 최소공배수를 구해요.',
+        explain: `① 최소공배수는 ${L} ② 공배수는 ${L}의 배수: ${Array.from({ length: Math.min(n, 4) }, (_, i) => L * (i + 1)).join(', ')}${n > 4 ? ', …' : ''} ③ $${lim} \\div ${L}$의 몫이 ${n}이니까 ${n}개예요.` };
+    }
+    if (kind === 'both') {
+      const [a, b, L, g] = lcmPair(90);
+      if (g === 1) return lcmGen(1);
+      const fmt = (x, y) => `${x}, ${y}`;
+      const ok = fmt(g, L);
+      const cands = [fmt(L, g), fmt(g, a * b), fmt(g === 2 ? 1 : g / (divisors(g)[1]), L), fmt(g, L * 2)];
+      const choices = [ok];
+      for (const c of cands) if (choices.length < 4 && !choices.includes(c)) choices.push(c);
+      return { q: `${a}${wa(a)} ${b}의 최대공약수와 최소공배수를 차례로 쓴 것은?`, choices: shuffle(choices), answer: [ok], prompt: '최대공약수, 최소공배수 순서로',
+        hint: '함께 나눈 수만 곱하면 최대공약수, 남은 몫까지 곱하면 최소공배수!',
+        explain: `${lcmLadder([a, b]).text.replace(/ 최소공배수는 나눈 수와.*$/, '')} 최대공약수는 나눈 수만 곱한 ${g}, 최소공배수는 남은 몫까지 곱한 ${L}. 두 수를 그냥 곱한 ${a * b}${jo(String(a * b), '은', '는')} 최소공배수가 아니에요.` };
+    }
+    if (kind === 'bus') {
+      const [a, b, L] = lcmPair(150);
+      if (L < 20) return lcmGen(2);
+      const h = pick([7, 8, 9]);
+      const time = (min) => { const hh = h + Math.floor(min / 60), mm = min % 60; return `오전 ${hh}시${mm ? ` ${mm}분` : ''}`; };
+      const ok = time(L);
+      const choices = [ok];
+      for (const m of [gcd2(a, b), a + b, L + gcd2(a, b), 2 * L, a * b]) if (choices.length < 4 && m !== L && h + Math.floor(m / 60) < 12 && !choices.includes(time(m))) choices.push(time(m));
+      if (choices.length < 4) return lcmGen(2);
+      return { q: `버스 가는 ${a}분마다, 버스 나는 ${b}분마다 출발해요. 오전 ${h}시에 두 버스가 동시에 출발했다면, 다음에 처음으로 다시 동시에 출발하는 시각은?`, choices: shuffle(choices), answer: [ok],
+        hint: "'동시에 다시' → 두 수의 공배수 중 가장 작은 수!",
+        explain: `① 가는 ${a}분, 나는 ${b}분마다 출발하니까, 다시 같이 출발하는 때는 ${a}${wa(a)} ${b}의 공배수 ② 처음으로 → 최소공배수 ${L}분 ③ 오전 ${h}시에서 ${L}분 뒤는 ${ok}${L >= 60 ? ` (${L}분 = ${Math.floor(L / 60)}시간${L % 60 ? ` ${L % 60}분` : ''})` : ''}이에요.` };
+    }
+    if (kind === 'card') {
+      const [a, b, L] = lcmPair(36);
+      const n = (L / a) * (L / b);
+      return { q: `가로 ${b} cm, 세로 ${a} cm인 카드를 같은 방향으로 빈틈없이 늘어놓아 가장 작은 정사각형을 만들려고 해요. 카드는 모두 몇 장 필요할까요?`, answer: [String(n), `${n}장`], suffix: '장',
+        hint: '가장 작은 정사각형의 한 변 = 가로와 세로의 최소공배수',
+        explain: `① 정사각형의 한 변은 ${b}의 배수이면서 ${a}의 배수, 가장 작게 → 최소공배수 ${L} cm ② 가로로 $${L} \\div ${b} = ${L / b}$장, 세로로 $${L} \\div ${a} = ${L / a}$장 ③ 모두 $${L / b} \\times ${L / a} = ${n}$장`,
+        figure: (() => { const f = rectFig(b / gcd2(a, b), a / gcd2(a, b)); f.shapes[1].label = `${b} cm`; f.shapes[2].label = `${a} cm`; return f; })() };
+    }
+    // gear: 톱니 a개, b개가 맞물려 돌 때 처음 맞물린 톱니가 다시 만나려면 A는 몇 바퀴
+    const [a, b, L] = lcmPair(120);
+    const askA = Math.random() < 0.5;
+    return { q: `톱니가 ${a}개인 톱니바퀴 가와 ${b}개인 톱니바퀴 나가 맞물려 돌아요. 처음에 맞물렸던 톱니끼리 다시 처음으로 맞물리려면, 톱니바퀴 ${askA ? '가' : '나'}는 몇 바퀴 돌아야 할까요?`, answer: [String(askA ? L / a : L / b), `${askA ? L / a : L / b}바퀴`], suffix: '바퀴',
+      hint: '맞물린 톱니의 수가 처음으로 같아질 때 → 최소공배수!',
+      explain: `① 두 바퀴가 맞물린 톱니 수는 늘 같아요. 그 수가 ${a}의 배수이면서 ${b}의 배수일 때 다시 만나요 → 최소공배수 ${L}개 ② 톱니바퀴 ${askA ? '가' : '나'}는 $${L} \\div ${askA ? a : b} = ${askA ? L / a : L / b}$바퀴` };
   }
 
   // ---------- 영어 공통 재료 ----------
@@ -1124,7 +1263,7 @@ const Generators = (() => {
   }
 
   const GENS = {
-    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen,
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen, 'lcm': lcmGen,
     'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 

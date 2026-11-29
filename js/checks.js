@@ -66,6 +66,7 @@ const Checks = (() => {
     return out;
   }
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const lcm = (a, b) => (a / gcd(a, b)) * b;
   const isFactorization = (tex, n) => {
     const f = factors(tex);
     return !!f && f.every(([p]) => isPrime(p)) && f.reduce((v, [p, e]) => v * p ** e, 1) === n;
@@ -93,6 +94,11 @@ const Checks = (() => {
     if (gm) return gm.slice(1).filter(Boolean).map(Number).reduce(gcd);
     const gc = t.match(/^(\d+)[와과](\d+)의공약수는모두몇개/);
     if (gc) return nDiv(gcd(+gc[1], +gc[2]));
+    // 최소공배수: '4와 6의 최소공배수는?', '2, 6, 10의 최소공배수는?', '…의 공배수 중에서 100 이하인 수는 모두 몇 개'
+    const lm = t.match(/^(\d+)(?:[와과]|,)(\d+)(?:,(\d+))?의최소공배수는\?$/);
+    if (lm) return lm.slice(1).filter(Boolean).map(Number).reduce(lcm);
+    const lc = t.match(/^(\d+)[와과](\d+)의공배수중에서(\d+)이하인수는모두몇개/);
+    if (lc) return Math.floor(+lc[3] / lcm(+lc[1], +lc[2]));
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
     m = t.match(/^\$(-?\d+)=x\+(\d+)\$$/);
@@ -166,13 +172,25 @@ const Checks = (() => {
       const co = (q.choices || []).filter((c) => { const [x, y] = c.split(',').map(Number); return gcd(x, y) === 1; });
       if (co.length !== 1 || co[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 서로소인 보기는 ${co.join(' / ') || '없음'}`);
     }
-    // 소인수분해 꼴 두 수의 최대공약수 고르기: 값이 최대공약수와 같은 보기가 정답 하나
-    const fg = String(q.q || '').match(/^\$([^$]+)\$[와과] \$([^$]+)\$의 최대공약수는\?$/);
+    // 소인수분해 꼴 두 수의 최대공약수 · 최소공배수 고르기: 값이 맞는 보기가 정답 하나
+    const fg = String(q.q || '').match(/^\$([^$]+)\$[와과] \$([^$]+)\$의 (최대공약수|최소공배수)는\?$/);
     if (fg && t === 'choice') {
       const val = (tex) => { const f = factors(tex); return f ? f.reduce((v, [p, e]) => v * p ** e, 1) : NaN; };
-      const g = gcd(val(fg[1]), val(fg[2]));
+      const g = (fg[3] === '최대공약수' ? gcd : lcm)(val(fg[1]), val(fg[2]));
       const fit = (q.choices || []).filter((c) => val(c) === g);
-      if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 최대공약수 ${g}${fit.length ? `와 같은 보기 ${fit.join(', ')}` : '인 보기가 없음'}`);
+      if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: ${fg[3]}(${g})${fit.length ? `와 같은 보기 ${fit.join(', ')}` : '인 보기가 없음'}`);
+    }
+    // 공배수가 아닌 것 고르기: 두 수로 모두 나누어떨어지는 보기가 정확히 3개
+    const nm = plain(q.q).match(/^다음중(\d+)[와과](\d+)의공배수가아닌것은\?$/);
+    if (nm && t === 'choice') {
+      const not = (q.choices || []).filter((c) => +c % +nm[1] !== 0 || +c % +nm[2] !== 0);
+      if (not.length !== 1 || not[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 공배수가 아닌 보기는 ${not.join(', ') || '없음'}`);
+    }
+    // 최대공약수와 최소공배수를 차례로: 정답 보기가 'G, L'
+    const bm = plain(q.q).match(/^(\d+)[와과](\d+)의최대공약수와최소공배수를차례로쓴것은\?$/);
+    if (bm && t === 'choice') {
+      const right = `${gcd(+bm[1], +bm[2])}, ${lcm(+bm[1], +bm[2])}`;
+      if ((q.answer || [])[0] !== right || !(q.choices || []).includes(right)) issues.push(`검산 불일치: 정답은 ${right}`);
     }
     const calc = recompute(q);
     if (calc !== null && (q.answer || []).length && norm(q.answer[0]) !== String(calc)) {
