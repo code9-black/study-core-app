@@ -65,6 +65,7 @@ const Checks = (() => {
     }
     return out;
   }
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const isFactorization = (tex, n) => {
     const f = factors(tex);
     return !!f && f.every(([p]) => isPrime(p)) && f.reduce((v, [p, e]) => v * p ** e, 1) === n;
@@ -87,6 +88,11 @@ const Checks = (() => {
     if (pw) return (+pw[1]) ** (+pw[2]);
     const rv = t.match(/^\$([^$]+)\$[은는]어떤수를소인수분해한것/);
     if (rv) { const f = factors(rv[1]); if (f) return f.reduce((v, [p, e]) => v * p ** e, 1); }
+    // 최대공약수: '12와 18의 최대공약수는?', '12, 18, 30의 최대공약수는?', '…의 공약수는 모두 몇 개'
+    const gm = t.match(/^(\d+)(?:[와과]|,)(\d+)(?:,(\d+))?의최대공약수는\?$/);
+    if (gm) return gm.slice(1).filter(Boolean).map(Number).reduce(gcd);
+    const gc = t.match(/^(\d+)[와과](\d+)의공약수는모두몇개/);
+    if (gc) return nDiv(gcd(+gc[1], +gc[2]));
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
     m = t.match(/^\$(-?\d+)=x\+(\d+)\$$/);
@@ -148,6 +154,25 @@ const Checks = (() => {
     if (fm && t === 'choice') {
       const fit = (q.choices || []).filter((c) => isFactorization(c, +fm[1]));
       if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 올바른 소인수분해 보기는 ${fit.join(', ') || '없음'}`);
+    }
+    // 공약수가 아닌 것 고르기: 두 수를 모두 나누는 보기가 정확히 3개
+    const nc = plain(q.q).match(/^다음중(\d+)[와과](\d+)의공약수가아닌것은\?$/);
+    if (nc && t === 'choice') {
+      const not = (q.choices || []).filter((c) => +nc[1] % +c !== 0 || +nc[2] % +c !== 0);
+      if (not.length !== 1 || not[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 공약수가 아닌 보기는 ${not.join(', ') || '없음'}`);
+    }
+    // 서로소 고르기: 최대공약수가 1인 짝이 정확히 하나
+    if (/^다음중두수가서로소인것은\?$/.test(plain(q.q)) && t === 'choice') {
+      const co = (q.choices || []).filter((c) => { const [x, y] = c.split(',').map(Number); return gcd(x, y) === 1; });
+      if (co.length !== 1 || co[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 서로소인 보기는 ${co.join(' / ') || '없음'}`);
+    }
+    // 소인수분해 꼴 두 수의 최대공약수 고르기: 값이 최대공약수와 같은 보기가 정답 하나
+    const fg = String(q.q || '').match(/^\$([^$]+)\$[와과] \$([^$]+)\$의 최대공약수는\?$/);
+    if (fg && t === 'choice') {
+      const val = (tex) => { const f = factors(tex); return f ? f.reduce((v, [p, e]) => v * p ** e, 1) : NaN; };
+      const g = gcd(val(fg[1]), val(fg[2]));
+      const fit = (q.choices || []).filter((c) => val(c) === g);
+      if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 최대공약수 ${g}${fit.length ? `와 같은 보기 ${fit.join(', ')}` : '인 보기가 없음'}`);
     }
     const calc = recompute(q);
     if (calc !== null && (q.answer || []).length && norm(q.answer[0]) !== String(calc)) {

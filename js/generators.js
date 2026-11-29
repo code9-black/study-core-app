@@ -382,6 +382,143 @@ const Generators = (() => {
       prompt: '알맞은 것 고르기' };
   }
 
+  // ---------- 수학: 최대공약수 ----------
+  // 기본 = 두 수의 최대공약수, 공약수가 아닌 것 고르기
+  // 응용 = 소인수분해 꼴의 최대공약수, 세 수의 최대공약수, 공약수의 개수, 서로소 고르기
+  // 도전 = 문장제 두 단계 (남김없이 나누어 주기 → 한 명이 받는 수, 가장 큰 정사각형 → 몇 장)
+  const gcd2 = (a, b) => (b ? gcd2(b, a % b) : a);
+  const wa = (n) => jo(String(n), '과', '와'); // 12와, 18과
+  // 소인수분해 식 뒤 조사: 마지막이 거듭제곱이면 '제곱'으로 읽혀서 받침 있음
+  const joF = (f, withFinal, without) => (f[f.length - 1][1] > 1 ? withFinal : jo(String(f[f.length - 1][0]), withFinal, without));
+  // 최대공약수가 g가 되도록 두 수 만들기: g × m, g × k (m, k는 서로소)
+  function gcdPair(gMin, gMax, maxN) {
+    for (;;) {
+      const g = rnd(gMin, gMax), m = rnd(1, 6), k = rnd(2, 7);
+      if (m === k || gcd2(m, k) !== 1 || g * Math.max(m, k) > maxN) continue;
+      const [a, b] = m < k ? [g * m, g * k] : [g * k, g * m];
+      if (a === b || a === g && Math.random() < 0.7) continue; // 한 수가 최대공약수 자체인 경우는 가끔만
+      return [a, b, g];
+    }
+  }
+  // 나눗셈으로 최대공약수 구하는 과정: 공통 소수로 함께 나누기
+  function gcdLadder(nums) {
+    const steps = [];
+    const used = [];
+    let cur = [...nums];
+    for (let p = 2; p <= Math.min(...cur); p++) {
+      while (isPrime(p) && cur.every((v) => v % p === 0)) {
+        cur = cur.map((v) => v / p);
+        steps.push(`${p}${ro(p)} 함께 나누기 → ${cur.join(', ')}`);
+        used.push(p);
+      }
+    }
+    const prod = used.reduce((x, y) => x * y, 1);
+    // 해설 한 줄: ① 2로 함께 나누기 → 6, 9 ② 3으로 … 더 함께 나눌 수 없어요. 나눈 수를 곱하면 2 × 3 = 6
+    const text = `${steps.map((s, i) => `${'①②③④⑤⑥'[i]} ${s}`).join(' ')}. 더 함께 나눌 수 있는 수가 없어요. ${used.length > 1 ? `나눈 수를 모두 곱하면 $${used.join(' \\times ')} = ${prod}$` : `나눈 수는 ${prod}`}`;
+    return { steps, prod, text };
+  }
+  function gcdGen(level) {
+    const kind = pick([
+      ['two', 'two', 'notCommon'],
+      ['factored', 'three', 'count', 'coprime'],
+      ['shareEach', 'shareMax', 'tile'],
+    ][level]);
+    if (kind === 'two') {
+      const [a, b, g] = gcdPair(2, 9, 60);
+      return { q: `${a}${wa(a)} ${b}의 최대공약수는?`, answer: [String(g)],
+        hint: '두 수를 함께 나눌 수 있는 소수로 계속 나누어 봐요.',
+        explain: `${gcdLadder([a, b]).text}. 최대공약수는 ${g}${ieyo(g)}.` };
+    }
+    if (kind === 'notCommon') {
+      let a, b, g, common;
+      do { [a, b, g] = gcdPair(6, 12, 72); common = divisors(g).filter((d) => d > 1); } while (common.length < 3);
+      const onlyOne = [...divisors(a), ...divisors(b)].filter((d) => d > 1 && g % d !== 0 && d !== a && d !== b);
+      if (!onlyOne.length) return gcdGen(0);
+      const wrong = pick(onlyOne);
+      const choices = [...sample(common, 3), wrong].sort((x, y) => x - y).map(String);
+      const inA = a % wrong === 0;
+      return { q: `다음 중 ${a}${wa(a)} ${b}의 공약수가 아닌 것은?`, choices, answer: [String(wrong)],
+        hint: '공약수는 두 수를 모두 나누어떨어지게 하는 수예요. 보기마다 두 수로 나누어 봐요.',
+        explain: `$${inA ? a : b} \\div ${wrong}$${jo(String(wrong), '은', '는')} 나누어떨어지지만 $${inA ? b : a} \\div ${wrong}$${jo(String(wrong), '은', '는')} 나누어떨어지지 않아요. 그래서 ${wrong}${jo(String(wrong), '은', '는')} 공약수가 아니에요. 공약수는 최대공약수 ${g}의 약수 ${divisors(g).join(', ')}뿐이에요.` };
+    }
+    if (kind === 'factored') {
+      // 공통 소인수를 작은 지수로. 오답 = 큰 지수(최소공배수와 헷갈림), 모든 소인수, 지수를 더함
+      const ps = sample([2, 3, 5, 7], rnd(2, 3)).sort((x, y) => x - y);
+      const ea = ps.map(() => rnd(1, 3)), eb = ps.map(() => rnd(1, 3));
+      if (ps.every((_, i) => ea[i] === eb[i])) return gcdGen(1);
+      // 한 소인수는 한쪽에만 있게 해서 '공통'을 고르게 만든다
+      const only = rnd(0, ps.length - 1), side = Math.random() < 0.5;
+      const fa = ps.map((p, i) => [p, side && i === only ? 0 : ea[i]]).filter(([, e]) => e);
+      const fb = ps.map((p, i) => [p, !side && i === only ? 0 : eb[i]]).filter(([, e]) => e);
+      const common = ps.filter((p) => fa.some(([q]) => q === p) && fb.some(([q]) => q === p));
+      if (!common.length) return gcdGen(1);
+      const ex = (f, p) => (f.find(([q]) => q === p) || [p, 0])[1];
+      const g = common.map((p) => [p, Math.min(ex(fa, p), ex(fb, p))]);
+      const big = common.map((p) => [p, Math.max(ex(fa, p), ex(fb, p))]);
+      const all = ps.map((p) => [p, Math.min(ex(fa, p) || 9, ex(fb, p) || 9)]);
+      const sum = common.map((p) => [p, ex(fa, p) + ex(fb, p)]);
+      const ok = `$${facTex(g)}$`;
+      const choices = [ok];
+      for (const f of [big, all, sum, common.map((p) => [p, Math.min(ex(fa, p), ex(fb, p)) + 1])]) {
+        const c = `$${facTex(f)}$`;
+        if (choices.length < 4 && !choices.includes(c) && valueOf(f) !== valueOf(g)) choices.push(c);
+      }
+      if (choices.length < 4) return gcdGen(1);
+      return { q: `$${facTex(fa)}$${joF(fa, '과', '와')} $${facTex(fb)}$의 최대공약수는?`, choices: shuffle(choices), answer: [ok],
+        hint: '두 식에 모두 있는 소인수만 골라서, 지수가 작은 쪽으로!',
+        explain: `① 둘 다 있는 소인수: ${common.join(', ')}${ps.length > common.length ? ` (${ps.filter((p) => !common.includes(p)).join(', ')}${jo(String(ps.find((p) => !common.includes(p))), '은', '는')} 한쪽에만 있어서 빼요)` : ''} ② 지수는 작은 쪽: ${g.map(([p, e]) => `$${powTex(p, e)}$`).join(', ')} ③ 최대공약수는 ${ok}. 지수가 큰 쪽을 고르면 최소공배수와 헷갈린 거예요.` };
+    }
+    if (kind === 'three') {
+      let g, ms;
+      do { g = rnd(2, 8); ms = sample([1, 2, 3, 4, 5, 6, 7], 3).sort((x, y) => x - y); } while (gcd2(gcd2(ms[0], ms[1]), ms[2]) !== 1 || g * ms[2] > 72);
+      const ns = ms.map((m) => g * m);
+      return { q: `${ns[0]}, ${ns[1]}, ${ns[2]}의 최대공약수는?`, answer: [String(g)],
+        hint: '세 수를 모두 함께 나눌 수 있는 소수로 나누어요.',
+        explain: `${gcdLadder(ns).text}. 최대공약수는 ${g}${ieyo(g)}.` };
+    }
+    if (kind === 'count') {
+      let a, b, g;
+      do { [a, b, g] = gcdPair(4, 18, 90); } while (divisors(g).length < 3);
+      const d = divisors(g);
+      return { q: `${a}${wa(a)} ${b}의 공약수는 모두 몇 개일까요?`, answer: [String(d.length), `${d.length}개`], suffix: '개',
+        hint: '공약수는 최대공약수의 약수예요. 먼저 최대공약수를 구해요.',
+        explain: `① ${a}${wa(a)} ${b}의 최대공약수는 ${g} ② 공약수는 최대공약수의 약수: ${d.join(', ')} → ${d.length}개` };
+    }
+    if (kind === 'coprime') {
+      // 서로소 = 최대공약수가 1
+      const okPair = (() => { for (;;) { const x = rnd(4, 20), y = rnd(5, 27); if (x < y && gcd2(x, y) === 1 && !isPrime(x) && !isPrime(y)) return [x, y]; } })();
+      const bad = [];
+      while (bad.length < 3) {
+        const g = pick([2, 3, 5]), x = g * rnd(2, 7), y = g * rnd(2, 9);
+        if (x < y && !bad.some(([p, q]) => p === x && q === y)) bad.push([x, y]);
+      }
+      const fmt = ([x, y]) => `${x}, ${y}`;
+      return { q: '다음 중 두 수가 서로소인 것은?', choices: shuffle([okPair, ...bad].map(fmt)), answer: [fmt(okPair)],
+        hint: '서로소 = 최대공약수가 1. 두 수를 함께 나눌 수 있는 수(1 빼고)가 있는지 봐요.',
+        explain: `${okPair[0]}${wa(okPair[0])} ${okPair[1]}${jo(String(okPair[1]), '은', '는')} 1 말고는 함께 나누는 수가 없어서 최대공약수가 1 → 서로소예요. ${bad.map(([x, y]) => `${x}, ${y}${jo(String(y), '은', '는')} ${gcd2(x, y)}${ro(gcd2(x, y))} 함께 나누어져요`).join('. ')}.` };
+    }
+    if (kind === 'shareEach' || kind === 'shareMax') {
+      const [a, b, g] = gcdPair(3, 12, 96);
+      const [x, y] = pick([['사과', '귤'], ['연필', '지우개'], ['초콜릿', '사탕'], ['빵', '우유']]);
+      const max = kind === 'shareMax';
+      const ask = max ? `최대 몇 명에게 나누어 줄 수 있을까요?` : `최대한 많은 학생에게 나누어 줄 때, 한 학생이 받는 ${x}${jo(x, '은', '는')} 몇 개일까요?`;
+      const ans = max ? g : a / g;
+      return { q: `${x} ${a}개와 ${y} ${b}개를 학생들에게 남김없이 똑같이 나누어 주려고 해요. ${ask}`, answer: [String(ans), `${ans}${max ? '명' : '개'}`], suffix: max ? '명' : '개',
+        hint: '남김없이 똑같이, 최대한 많이 → 최대공약수!',
+        explain: max
+          ? `① 학생 수는 ${a}${wa(a)} ${b}${jo(String(b), '을', '를')} 모두 나누어떨어지게 하는 수 → 공약수 ② 최대한 많이 → 최대공약수 ${g} ③ 그래서 ${g}명이에요.`
+          : `① 학생 수는 최대공약수: ${a}${wa(a)} ${b}의 최대공약수는 ${g}, 그래서 ${g}명 ② 한 학생이 받는 ${x}${jo(x, '은', '는')} $${a} \\div ${g} = ${a / g}$, ${a / g}개예요.` };
+    }
+    // tile: 가로 a, 세로 b 직사각형을 가장 큰 정사각형으로 빈틈없이 → 몇 장
+    const [a, b, g] = gcdPair(2, 8, 48);
+    const n = (a / g) * (b / g);
+    return { q: `가로 ${b} cm, 세로 ${a} cm인 직사각형 종이를 남는 부분 없이 똑같은 크기의 정사각형으로 자르려고 해요. 정사각형을 가장 크게 자르면 모두 몇 장이 될까요?`, answer: [String(n), `${n}장`], suffix: '장',
+      hint: '가장 큰 정사각형의 한 변 = 가로와 세로의 최대공약수',
+      explain: `① 한 변은 ${b}${wa(b)} ${a}${jo(String(a), '을', '를')} 모두 나누어떨어지게 해야 하고, 가장 크게 → 최대공약수 ${g} cm ② 가로로 $${b} \\div ${g} = ${b / g}$장, 세로로 $${a} \\div ${g} = ${a / g}$장 ③ 모두 $${b / g} \\times ${a / g} = ${n}$장`,
+      // 그림은 직사각형만 (잘린 칸을 그리면 답이 보인다)
+      figure: (() => { const f = rectFig(b / g, a / g); f.shapes[1].label = `${b} cm`; f.shapes[2].label = `${a} cm`; return f; })() };
+  }
+
   // ---------- 영어 공통 재료 ----------
   // 주어: n(0 = I·You, 1 = 딱 1명, 2 = 여러 명), who(어울리는 동사구: kid 학생·아이, adult 어른, any 누구나)
   const SUBJECTS = [
@@ -987,7 +1124,7 @@ const Generators = (() => {
   }
 
   const GENS = {
-    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor,
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen,
     'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 
