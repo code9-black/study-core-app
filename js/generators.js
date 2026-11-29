@@ -658,6 +658,150 @@ const Generators = (() => {
       explain: `① 두 바퀴가 맞물린 톱니 수는 늘 같아요. 그 수가 ${a}의 배수이면서 ${b}의 배수일 때 다시 만나요 → 최소공배수 ${L}개 ② 톱니바퀴 ${askA ? '가' : '나'}는 $${L} \\div ${askA ? a : b} = ${askA ? L / a : L / b}$바퀴` };
   }
 
+  // ---------- 수학: 정수와 유리수 (수직선 포함) ----------
+  // 기본 = 상황을 부호로, 정수 · 음수 고르기, 수직선의 정수 점 읽기
+  // 응용 = 정수가 아닌 유리수 고르기, 옳은 설명, 수직선의 분수 · 소수 점 읽기, 종류별 개수 세기
+  // 도전 = 두 단계 (두 점의 한가운데, 어떤 점에서 거리가 같은 두 수, 개수 두 가지를 세어 더하기)
+  // 수: { tex, v(값), int(정수인지) }
+  const N = {
+    int: (v) => ({ tex: v > 0 ? `+${v}` : `${v}`, v, int: true }),
+    frac: (n, d) => ({ tex: `${n < 0 ? '-' : '+'}\\dfrac{${Math.abs(n)}}{${d}}`, v: n / d, int: false }),
+    dec: (v) => ({ tex: v > 0 ? `+${v}` : `${v}`, v, int: false }),
+  };
+  const zero = { tex: '0', v: 0, int: true };
+  const randInt = (lo = -9, hi = 9) => { let v; do { v = rnd(lo, hi); } while (v === 0); return N.int(v); };
+  const randFrac = () => { const d = pick([2, 3, 4, 5]); let n; do { n = rnd(-d * 2 + 1, d * 2 - 1); } while (n === 0 || n % d === 0 || gcd2(Math.abs(n), d) !== 1); return N.frac(n, d); };
+  const randDec = () => N.dec(pick([-3.5, -2.5, -1.5, -0.5, -0.3, 0.5, 1.5, 2.5, 0.7, -1.2, 3.4]));
+  const T = (x) => `$${x.tex}$`;
+  // 수직선 그림: lo ~ hi 정수 눈금, 점들 [{ v, name }]
+  function numLine(lo, hi, pts) {
+    const shapes = [{ segment: [[lo - 0.6, 0], [hi + 0.6, 0]] }];
+    for (let i = lo; i <= hi; i++) {
+      shapes.push({ segment: [[i, -0.18], [i, 0.18]] });
+      shapes.push(lab(String(i), i, -0.6));
+    }
+    pts.forEach((p) => shapes.push({ dot: [p.v, 0] }, lab(p.name, p.v, 0.65)));
+    return { type: 'geometry', box: [lo - 0.9, 1.3, hi + 0.9, -1.2], shapes };
+  }
+  const INT_FACTS = {
+    true: ['0은 양수도 음수도 아니에요.', '모든 정수는 유리수예요.', '음의 정수 중 가장 큰 수는 -1이에요.', '자연수는 양의 정수예요.', '$-\\dfrac{1}{2}$은 정수가 아닌 유리수예요.', '$1.5$는 분수로 나타낼 수 있어서 유리수예요.'],
+    false: ['0은 양수예요.', '음수는 모두 정수예요.', '가장 작은 정수는 -1이에요.', '유리수는 모두 정수예요.', '$-3$은 유리수가 아니에요.', '$+\\dfrac{4}{2}$는 정수가 아니에요.'],
+  };
+  const WHY_INT = {
+    '0은 양수예요.': '0은 양수도 음수도 아니에요.',
+    '음수는 모두 정수예요.': '$-\\dfrac{1}{2}$, $-0.5$처럼 정수가 아닌 음수도 있어요.',
+    '가장 작은 정수는 -1이에요.': '-2, -3, … 처럼 더 작은 정수가 끝없이 있어요.',
+    '유리수는 모두 정수예요.': '$\\dfrac{1}{2}$처럼 정수가 아닌 유리수도 있어요.',
+    '$-3$은 유리수가 아니에요.': '정수도 분수로 나타낼 수 있어서 유리수예요 ($-3 = -\\dfrac{3}{1}$).',
+    '$+\\dfrac{4}{2}$는 정수가 아니에요.': '$\\dfrac{4}{2} = 2$라서 정수예요.',
+  };
+  function integerRational(level) {
+    const kind = pick([
+      ['sign', 'pickInt', 'pickNeg', 'lineInt'],
+      ['pickNonInt', 'facts', 'lineFrac', 'count'],
+      ['middle', 'distance', 'countSum'],
+    ][level]);
+    if (kind === 'sign') {
+      // 기준 상황이 +이면 반대 상황은 -. 오답 = 부호 반대, 기준 수를 그대로 씀
+      const S = pick([
+        // ga: 단위를 읽은 소리 뒤 조사 (도가, 원이, 층이, 미터가, 킬로그램이)
+        { base: 5, unit: ' °C', ga: '가', q: (k) => `영상 5 °C를 $+5$ °C로 나타낼 때, 영하 ${k} °C는?`, ks: [1, 2, 3, 4, 6, 7, 8] },
+        { base: 1000, unit: '원', ga: '이', q: (k) => `1000원 이익을 $+1000$원으로 나타낼 때, ${k}원 손해는?`, ks: [300, 500, 700, 2000] },
+        { base: 3, unit: '층', ga: '이', q: (k) => `지상 3층을 $+3$층으로 나타낼 때, 지하 ${k}층은?`, ks: [1, 2, 4] },
+        { base: 200, unit: ' m', ga: '가', q: (k) => `해발 200 m를 $+200$ m로 나타낼 때, 해수면 아래 ${k} m는?`, ks: [10, 30, 50, 100] },
+        { base: -5, unit: ' kg', ga: '이', q: (k) => `5 kg 감소를 $-5$ kg으로 나타낼 때, ${k} kg 증가는?`, ks: [1, 2, 3, 4, 6, 8] },
+      ]);
+      const k = pick(S.ks);
+      const v = S.base > 0 ? -k : k;
+      const fmt = (x) => `$${x > 0 ? '+' : ''}${x}$${S.unit}`;
+      return { q: S.q(k), choices: shuffle([fmt(v), fmt(-v), fmt(S.base), fmt(-S.base)]), answer: [fmt(v)],
+        hint: '서로 반대되는 상황은 부호를 반대로 붙여요.',
+        explain: `${fmt(S.base)}${S.ga} 기준이에요. 반대 상황이니까 부호를 반대로: ${fmt(v)}` };
+    }
+    if (kind === 'pickInt' || kind === 'pickNeg') {
+      const neg = kind === 'pickNeg';
+      const right = neg ? pick([randInt(-9, -1), N.frac(-1, pick([2, 3, 4])), N.dec(pick([-0.5, -1.5, -2.5]))]) : pick([randInt(), randInt(), zero]);
+      const pool = neg ? [randInt(1, 9), zero, N.frac(1, pick([2, 3, 5])), N.dec(pick([0.5, 1.5, 2.5])), randInt(1, 9)] : [randFrac(), randFrac(), randDec(), randDec(), randFrac()];
+      const others = pool.filter((x, i, a) => a.findIndex((y) => y.tex === x.tex) === i && x.tex !== right.tex).slice(0, 3);
+      if (others.length < 3) return integerRational(0);
+      const choices = shuffle([right, ...others]).map(T);
+      return { q: `다음 중 ${neg ? '음수' : '정수'}인 것은?`, choices, answer: [T(right)],
+        hint: neg ? '-가 붙은 수가 음수예요. 0은 음수가 아니에요.' : '정수 = 양의 정수, 0, 음의 정수. 분수나 소수로만 나타나는 수는 정수가 아니에요.',
+        explain: neg ? `-가 붙은 ${T(right)}${jo(right.tex.replace(/\D/g, '').slice(-1), '이', '가')} 0보다 작은 음수예요. ${others.some((o) => o.v === 0) ? '0은 양수도 음수도 아니고, ' : ''}나머지는 양수예요.`
+          : `${T(right)}${right.v === 0 ? '은 정수예요 (0도 정수!).' : `${jo(String(Math.abs(right.v)), '은', '는')} 정수예요.`} 나머지는 분수나 소수라서 정수가 아닌 유리수예요.` };
+    }
+    if (kind === 'lineInt' || kind === 'lineFrac') {
+      const frac = kind === 'lineFrac';
+      const v = frac ? pick([-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5]) : pick([-4, -3, -2, -1, 1, 2, 3, 4]);
+      const right = frac ? (Number.isInteger(v * 2) ? N.frac(v * 2, 2) : N.dec(v)) : N.int(v);
+      const near = frac ? [N.frac(-v * 2, 2), N.int(Math.trunc(v)), N.int(Math.trunc(v) + Math.sign(v))].filter((x) => x.v !== 0)
+        : [N.int(-v), N.int(v + 1), N.int(v - 1)].filter((x) => x.v !== 0);
+      const choices = [T(right)];
+      for (const x of near) if (choices.length < 4 && !choices.includes(T(x)) && x.v !== right.v) choices.push(T(x));
+      while (choices.length < 4) { const x = N.int(rnd(-5, 5) || 5); if (!choices.includes(T(x)) && x.v !== right.v) choices.push(T(x)); }
+      return { q: '수직선 위의 점 A가 나타내는 수는?', figure: numLine(-5, 5, [{ v, name: 'A' }]), choices: shuffle(choices), answer: [T(right)],
+        hint: frac ? '두 눈금 사이 한가운데에 있어요.' : '0에서 오른쪽은 +, 왼쪽은 -',
+        explain: frac ? `점 A는 ${Math.trunc(v)}${wa(Math.trunc(v))} ${Math.trunc(v) + Math.sign(v)} 사이의 한가운데예요. 그래서 ${T(right)}${v < 0 ? ' (0의 왼쪽이라 음수)' : ' (0의 오른쪽이라 양수)'}.`
+          : `점 A는 0에서 ${v > 0 ? '오른쪽' : '왼쪽'}으로 ${Math.abs(v)}칸. 그래서 ${T(right)}예요.`.replace(`${T(right)}예요`, `${T(right)}${ieyo(Math.abs(v))}`) };
+    }
+    if (kind === 'pickNonInt') {
+      const right = pick([randFrac(), randDec()]);
+      const others = [];
+      while (others.length < 3) {
+        const x = pick([randInt(), zero, N.frac(pick([2, -2, 3, -3]) * 2, 2), N.frac(pick([3, -3, 6]) * 3, 3)]);
+        if (!others.some((o) => o.tex === x.tex)) others.push(x);
+      }
+      const tricky = others.filter((o) => /dfrac/.test(o.tex));
+      return { q: '다음 중 정수가 아닌 유리수는?', choices: shuffle([right, ...others]).map(T), answer: [T(right)],
+        hint: '분수가 약분되어 정수가 되는지 확인해요!',
+        explain: `${T(right)}${jo(right.tex.replace(/\D/g, '').slice(-1) || '0', '은', '는')} 정수로 나타낼 수 없어요.${tricky.length ? ` ${tricky.map((x) => `$${x.tex} = ${x.v}$`).join(', ')}처럼 약분하면 정수가 되는 분수는 정수예요.` : ''} 0도 정수예요.` };
+    }
+    if (kind === 'facts') {
+      const askTrue = Math.random() < 0.5;
+      const right = pick(INT_FACTS[askTrue]);
+      const others = sample(INT_FACTS[!askTrue], 3);
+      const wrongs = askTrue ? others : [right];
+      return { q: `다음 중 ${askTrue ? '옳은' : '옳지 않은'} 것은?`, choices: shuffle([right, ...others]), answer: [right],
+        hint: '0, 정수, 분수가 어디에 속하는지 떠올려 봐요.',
+        explain: `${askTrue ? `'${right}' 이 말이 옳아요. ` : ''}${wrongs.map((w) => `'${w}' → ${WHY_INT[w]}`).join(' ')}` };
+    }
+    if (kind === 'count' || kind === 'countSum') {
+      const list = shuffle([randInt(-9, -1), randInt(1, 9), zero, randFrac(), randDec(), pick([randInt(), randFrac()])]).filter((x, i, a) => a.findIndex((y) => y.tex === x.tex) === i);
+      const negs = list.filter((x) => x.v < 0), ints = list.filter((x) => x.int);
+      const listTex = list.map(T).join(', ');
+      if (kind === 'count') {
+        const askNeg = Math.random() < 0.5;
+        const n = (askNeg ? negs : ints).length;
+        return { q: `다음 수 중에서 ${askNeg ? '음수' : '정수'}는 모두 몇 개일까요?\n${listTex}`, answer: [String(n), `${n}개`], suffix: '개',
+          hint: askNeg ? '-가 붙은 수를 세요. 0은 음수가 아니에요.' : '양의 정수, 0, 음의 정수를 세요.',
+          explain: `${askNeg ? '음수' : '정수'}: ${(askNeg ? negs : ints).map(T).join(', ') || '없음'} → ${n}개${askNeg ? '' : '. 0도 정수예요'}.` };
+      }
+      const a = ints.length, b = negs.length;
+      return { q: `다음 수 중에서 정수의 개수를 $a$, 음수의 개수를 $b$라고 할 때, $a + b$의 값은?\n${listTex}`, answer: [String(a + b)],
+        hint: '정수와 음수를 따로 세어요. 둘 다에 속하는 수(음의 정수)는 양쪽에서 다 세요.',
+        explain: `① 정수: ${ints.map(T).join(', ')} → $a = ${a}$ ② 음수: ${negs.map(T).join(', ') || '없음'} → $b = ${b}$ ③ $a + b = ${a + b}$` };
+    }
+    if (kind === 'middle') {
+      let p, q;
+      do { p = rnd(-6, 2); q = rnd(-2, 6); } while (q - p < 2 || (q - p) % 2 || p === 0 && q === 0);
+      const m = (p + q) / 2;
+      return { q: `수직선에서 ${p}${wa(p)} ${q}${jo(String(Math.abs(q)), '을', '를')} 나타내는 두 점의 한가운데에 있는 점이 나타내는 수는?`, answer: [String(m)], inputmode: 'text',
+        figure: numLine(-6, 6, [{ v: p, name: '' }, { v: q, name: '' }]),
+        hint: '두 점 사이가 몇 칸인지 세고, 그 절반만큼 가요.',
+        explain: `① 두 점 사이는 ${p}부터 ${q}까지 ${q - p}칸 ② 절반은 ${(q - p) / 2}칸 ③ ${p}에서 오른쪽으로 ${(q - p) / 2}칸 가면 ${m}${ieyo(Math.abs(m))}.` };
+    }
+    if (kind === 'distance') {
+      const c = rnd(-4, 4), d = rnd(2, 5);
+      const ok = `${c - d}, ${c + d}`;
+      const choices = [ok];
+      for (const s of [`${c - d}, ${c + d - 1}`, `${-c - d}, ${-c + d}`, `${c}, ${c + d}`, `${c - d + 1}, ${c + d}`, `${-d}, ${d}`]) if (choices.length < 4 && !choices.includes(s)) choices.push(s);
+      return { q: `수직선에서 ${c}${jo(String(Math.abs(c)), '을', '를')} 나타내는 점 P로부터 거리가 ${d}인 점이 나타내는 두 수는?`, choices: shuffle(choices), answer: [ok],
+        figure: numLine(c - d - 1, c + d + 1, [{ v: c, name: 'P' }]),
+        hint: `${c}에서 왼쪽으로 ${d}칸, 오른쪽으로 ${d}칸 가 봐요.`,
+        explain: `① 왼쪽으로 ${d}칸: $${c} - ${d} = ${c - d}$ ② 오른쪽으로 ${d}칸: $${c} + ${d} = ${c + d}$ ③ 그래서 ${ok}${ieyo(Math.abs(c + d))}.` };
+    }
+  }
+
   // ---------- 영어 공통 재료 ----------
   // 주어: n(0 = I·You, 1 = 딱 1명, 2 = 여러 명), who(어울리는 동사구: kid 학생·아이, adult 어른, any 누구나)
   const SUBJECTS = [
@@ -1263,7 +1407,7 @@ const Generators = (() => {
   }
 
   const GENS = {
-    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen, 'lcm': lcmGen,
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite, 'prime-factor': primeFactor, 'gcd': gcdGen, 'lcm': lcmGen, 'integer-rational': integerRational,
     'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 

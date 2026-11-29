@@ -65,6 +65,14 @@ const Checks = (() => {
     }
     return out;
   }
+  // '$-\dfrac{3}{4}$', '$+2.5$', '$0$', '-3' → 수. 수 하나가 아니면 null
+  function numOf(s) {
+    const x = String(s).replace(/\$/g, '').replace(/\s/g, '').replace(/[−–]/g, '-');
+    let m = x.match(/^([+-]?)\\d?frac\{(\d+)\}\{(\d+)\}$/);
+    if (m) return (m[1] === '-' ? -1 : 1) * (+m[2] / +m[3]);
+    m = x.match(/^[+-]?\d+(\.\d+)?$/);
+    return m ? +x : null;
+  }
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const lcm = (a, b) => (a / gcd(a, b)) * b;
   const isFactorization = (tex, n) => {
@@ -99,6 +107,17 @@ const Checks = (() => {
     if (lm) return lm.slice(1).filter(Boolean).map(Number).reduce(lcm);
     const lc = t.match(/^(\d+)[와과](\d+)의공배수중에서(\d+)이하인수는모두몇개/);
     if (lc) return Math.floor(+lc[3] / lcm(+lc[1], +lc[2]));
+    // 정수와 유리수: 줄바꿈 뒤 수 목록에서 개수 세기, 수직선의 한가운데
+    const listed = String(q.q || '').split('\n')[1];
+    const nums = listed ? listed.split(/,\s*/).map(numOf) : [];
+    if (nums.length && nums.every((v) => v !== null)) {
+      const cnt = (f) => nums.filter(f).length;
+      if (/음수는모두몇개/.test(t)) return cnt((v) => v < 0);
+      if (/정수는모두몇개/.test(t)) return cnt(Number.isInteger);
+      if (/정수의개수를\$a\$,음수의개수를\$b\$/.test(t)) return cnt(Number.isInteger) + cnt((v) => v < 0);
+    }
+    const mid = t.match(/^수직선에서(-?\d+)[와과](-?\d+)[을를]나타내는두점의한가운데/);
+    if (mid) return (+mid[1] + +mid[2]) / 2;
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
     m = t.match(/^\$(-?\d+)=x\+(\d+)\$$/);
@@ -185,6 +204,19 @@ const Checks = (() => {
     if (nm && t === 'choice') {
       const not = (q.choices || []).filter((c) => +c % +nm[1] !== 0 || +c % +nm[2] !== 0);
       if (not.length !== 1 || not[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 공배수가 아닌 보기는 ${not.join(', ') || '없음'}`);
+    }
+    // 정수 · 음수 · 정수가 아닌 유리수 고르기: 조건에 맞는 보기가 정답 하나
+    const im = plain(q.q).match(/^다음중(정수인것|음수인것|정수가아닌유리수)[은는]\?$/);
+    if (im && t === 'choice' && (q.choices || []).every((c) => numOf(c) !== null)) {
+      const test = { 정수인것: Number.isInteger, 음수인것: (v) => v < 0, 정수가아닌유리수: (v) => !Number.isInteger(v) }[im[1]];
+      const fit = q.choices.filter((c) => test(numOf(c)));
+      if (fit.length !== 1 || fit[0] !== (q.answer || [])[0]) issues.push(`검산 불일치: 조건에 맞는 보기는 ${fit.join(', ') || '없음'}`);
+    }
+    // 수직선에서 c로부터 거리가 d인 두 수
+    const dm2 = plain(q.q).match(/^수직선에서(-?\d+)[을를]나타내는점P로부터거리가(\d+)인점이나타내는두수는\?$/);
+    if (dm2 && t === 'choice') {
+      const right = `${+dm2[1] - +dm2[2]}, ${+dm2[1] + +dm2[2]}`;
+      if ((q.answer || [])[0] !== right || !(q.choices || []).includes(right)) issues.push(`검산 불일치: 정답은 ${right}`);
     }
     // 최대공약수와 최소공배수를 차례로: 정답 보기가 'G, L'
     const bm = plain(q.q).match(/^(\d+)[와과](\d+)의최대공약수와최소공배수를차례로쓴것은\?$/);
