@@ -13,7 +13,10 @@ for (const f of ['js/checks.js', 'js/generators.js']) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'data/manifest.json'), 'utf8'));
-const cards = manifest.files.flatMap((f) => JSON.parse(fs.readFileSync(path.join(APP, f), 'utf8')).concepts);
+// 세 번째 인자로 과목이나 개념 ID(쉼표로 여러 개)를 주면 그것만: node tools/dump_review.js out.json math
+const only = process.argv[3] ? process.argv[3].split(',') : null;
+const cards = manifest.files.flatMap((f) => JSON.parse(fs.readFileSync(path.join(APP, f), 'utf8')).concepts)
+  .filter((c) => !only || only.includes(c.subject) || only.includes(c.id));
 
 const check = (q) => vm.runInContext(`Checks.question(${JSON.stringify(q)})`, ctx);
 const typeOf = (q) => q.type || (q.choices ? 'choice' : 'input');
@@ -28,7 +31,7 @@ for (const c of cards) {
   if (c.generator) {
     for (let level = 0; level < 3; level++) {
       ctx.__card = c;
-      const { items, rejected } = vm.runInContext(`Generators.make(${JSON.stringify(c.generator)}, ${level}, 5, new Set(), __card)`, ctx);
+      const { items, rejected } = vm.runInContext(`Generators.make(${JSON.stringify(c.generator)}, ${level}, ${Number(process.env.PER_LEVEL || 5)}, new Set(), __card)`, ctx);
       items.forEach((q) => out.generators.push({ card: c.title, generator: c.generator, level, q, check: check(q), rejected }));
     }
   }

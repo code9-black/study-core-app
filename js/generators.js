@@ -9,6 +9,8 @@ const Generators = (() => {
   // 숫자 뒤 은/는: 0·1·3·6·7·8은 받침이 있어서 '은', 2·4·5·9는 '는'
   const eunNum = (n) => (/[013678]$/.test(String(Math.abs(n))) ? '은' : '는');
   // 숫자 뒤 으로/로: 0·3·6으로 끝나면 '으로' (영·삼·육·십·백), 나머지는 '로' (1·7·8은 ㄹ받침이라 '로')
+  // 숫자 뒤 이에요/예요
+  const ieyo = (n) => (/[013678]$/.test(String(Math.abs(n))) ? '이에요' : '예요');
   const ro = (n) => (/[036]$/.test(String(Math.abs(n))) ? '으로' : '로');
 
   // ---------- 수학: 일차방정식 (이항) ----------
@@ -109,6 +111,138 @@ const Generators = (() => {
       hint: '$x$가 있는 항은 왼쪽으로, 숫자는 오른쪽으로 옮겨요. 옮기면 부호가 바뀌어요!',
       explain: `① $${rx}$${jo(rx, '은', '는')} 왼쪽으로, +${J(b, '은', '는')} 오른쪽으로 이항: $${a}x - ${rx} = ${c} - ${b}$ ② 정리하면 $x = ${x}$`,
     };
+  }
+
+  // ---------- 수학: 소수와 합성수 ----------
+  // 기본 = 약수 세기, 네 수 중 소수 · 합성수 고르기 (30 이하)
+  // 응용 = 범위 안 소수 세기, 조건에 맞는 소수 찾기 (가장 큰 · 가장 작은), 쪼개지는 게 잘 안 보이는 수, 옳은 · 옳지 않은 설명
+  // 도전 = 두 단계 (합이 홀수인 두 소수, 합성수 세기 = 전체 - 1 - 소수, 약수가 3개인 수)
+  const divisors = (n) => { const d = []; for (let i = 1; i <= n; i++) if (n % i === 0) d.push(i); return d; };
+  const isPrime = (n) => n > 1 && divisors(n).length === 2;
+  const primesIn = (a, b) => { const p = []; for (let i = a; i <= b; i++) if (isPrime(i)) p.push(i); return p; };
+  // 쪼개는 곱셈 하나: 15 → '3 \times 5' (1이 아닌 가장 작은 약수로)
+  const split = (n) => { const d = divisors(n)[1]; return `${d} \\times ${n / d}`; };
+  // 쪼갠 곱셈 뒤 조사: '2 × 10'으로 / '2 × 7'이라서 (뒤의 수 받침 기준)
+  const tail = (n) => n / divisors(n)[1];
+  const raseo = (n) => (/[013678]$/.test(String(n)) ? '이라서' : '라서');
+  const pairsOf = (n) => divisors(n).filter((d) => d * d <= n).map((d) => `$${d} \\times ${n / d}$`).join(', ');
+  const PRIME_FACTS = {
+    true: ['2는 소수예요.', '1은 소수도 합성수도 아니에요.', '소수의 약수는 2개예요.', '합성수의 약수는 3개 이상이에요.', '가장 작은 소수는 2예요.',
+      '가장 작은 합성수는 4예요.', '짝수인 소수는 2 하나뿐이에요.', '9는 합성수예요.'],
+    false: ['1은 소수예요.', '소수는 모두 홀수예요.', '합성수는 모두 짝수예요.', '가장 작은 소수는 1이에요.', '2는 합성수예요.',
+      '약수가 2개인 수는 합성수예요.', '자연수는 소수 아니면 합성수예요.', '홀수는 모두 소수예요.'],
+  };
+  const WHY_FACT = {
+    '1은 소수예요.': '1은 약수가 1 하나뿐이라 소수가 아니에요.',
+    '소수는 모두 홀수예요.': '2는 짝수인데 소수예요.',
+    '합성수는 모두 짝수예요.': '9, 15처럼 홀수인 합성수도 있어요.',
+    '가장 작은 소수는 1이에요.': '1은 소수가 아니에요. 가장 작은 소수는 2예요.',
+    '2는 합성수예요.': '2의 약수는 1, 2로 2개라서 소수예요.',
+    '약수가 2개인 수는 합성수예요.': '약수가 2개이면 소수예요.',
+    '자연수는 소수 아니면 합성수예요.': '1은 소수도 합성수도 아니에요.',
+    '홀수는 모두 소수예요.': '$9 = 3 \\times 3$처럼 홀수인 합성수도 있어요.',
+  };
+  function primeComposite(level) {
+    const kind = pick([
+      ['count', 'pickPrime', 'pickComp'],
+      ['range', 'edge', 'tricky', 'facts'],
+      ['oddSum', 'compCount', 'three', 'sumRange'],
+    ][level]);
+    if (kind === 'count') {
+      const n = rnd(2, 30);
+      const d = divisors(n);
+      return { q: `${n}의 약수는 몇 개일까요?`, answer: [String(d.length), `${d.length}개`], suffix: '개',
+        hint: `곱해서 ${J(n, '이', '가')} 되는 두 수를 모두 찾아요.`,
+        explain: `곱해서 ${J(n, '이', '가')} 되는 것: ${pairsOf(n)}. 약수는 ${d.join(', ')} → ${d.length}개. 그래서 ${n}${jo(String(n), '은', '는')} ${d.length === 2 ? '소수' : '합성수'}예요.` };
+    }
+    if (kind === 'pickPrime' || kind === 'pickComp') {
+      const wantPrime = kind === 'pickPrime';
+      const P = primesIn(2, 30);
+      const C = []; for (let i = 4; i <= 30; i++) if (!isPrime(i)) C.push(i);
+      // 짝수 합성수만 있으면 너무 쉬워서 홀수 합성수를 섞는다
+      const oddC = C.filter((n) => n % 2);
+      const right = wantPrime ? pick(P) : pick(C);
+      const others = wantPrime ? sample([...new Set([...sample(oddC, 2), ...sample(C, 3)])].filter((n) => n !== right), 3) : sample(P.filter((n) => n !== right), 3);
+      const choices = [right, ...others].sort((a, b) => a - b).map(String);
+      const comps = (wantPrime ? others : [right]).sort((a, b) => a - b);
+      return { q: `다음 중 ${wantPrime ? '소수' : '합성수'}는?`, choices, answer: [String(right)],
+        hint: wantPrime ? '더 작은 두 수의 곱으로 쪼개지는지 확인해요.' : '1과 자기 자신 말고 다른 약수가 있는 수를 찾아요.',
+        explain: wantPrime
+          ? `${comps.map((n) => `$${n} = ${split(n)}$`).join(', ')}${ro(tail(comps[comps.length - 1]))} 쪼개져요. ${right}${jo(String(right), '은', '는')} $1 \\times ${right}$뿐이라 약수가 2개 → 소수!`
+          : `$${right} = ${split(right)}$${raseo(tail(right))} 약수가 ${divisors(right).join(', ')}로 ${divisors(right).length}개 → 합성수. ${others.sort((a, b) => a - b).join(', ')}${jo(String(others[others.length - 1]), '은', '는')} 약수가 2개뿐인 소수예요.` };
+    }
+    if (kind === 'range') {
+      const a = rnd(1, 40), b = a + rnd(8, 12);
+      const p = primesIn(a, b);
+      return { q: `${a}부터 ${b}까지의 자연수 중에서 소수는 몇 개일까요?`, answer: [String(p.length), `${p.length}개`], suffix: '개',
+        hint: '짝수(2 빼고)와 5의 배수(5 빼고)를 먼저 지우면 빨라요.',
+        explain: `소수는 ${p.join(', ')} → ${p.length}개.${a === 1 ? ' 1은 소수가 아니에요.' : ''} 나머지는 더 작은 두 수의 곱으로 쪼개져요.` };
+    }
+    if (kind === 'edge') {
+      // 어떤 수보다 작은 가장 큰 소수 / 큰 가장 작은 소수
+      const below = Math.random() < 0.5;
+      const n = rnd(12, 60);
+      let p = below ? n - 1 : n + 1;
+      const skipped = [];
+      while (!isPrime(p)) { skipped.push(p); p += below ? -1 : 1; }
+      if (!skipped.length) return primeComposite(1); // 바로 옆이 소수면 너무 쉬움
+      return { q: `${n}보다 ${below ? '작은 자연수 중에서 가장 큰' : '큰 자연수 중에서 가장 작은'} 소수는?`, answer: [String(p)],
+        hint: `${n}에서 ${below ? '하나씩 내려가며' : '하나씩 올라가며'} 쪼개지는지 확인해요.`,
+        explain: `${skipped.map((m) => `$${m} = ${split(m)}$`).join(', ')}${ro(tail(skipped[skipped.length - 1]))} 쪼개져요. ${p}${jo(String(p), '은', '는')} $1 \\times ${p}$뿐이라 소수! 그래서 ${p}${ieyo(p)}.` };
+    }
+    if (kind === 'tricky') {
+      // 쪼개지는 게 잘 안 보이는 홀수 합성수 (3 · 7 · 11 · 13의 배수)
+      const T = [39, 51, 57, 69, 77, 87, 91, 93, 49, 63, 81, 33];
+      const P = primesIn(31, 97);
+      const asPrime = Math.random() < 0.5;
+      const right = asPrime ? pick(P) : pick(T);
+      const others = asPrime ? sample(T, 3) : sample(P, 3);
+      const choices = [right, ...others].sort((a, b) => a - b).map(String);
+      const comps = (asPrime ? others : [right]).sort((a, b) => a - b);
+      return { q: `다음 중 ${asPrime ? '소수' : '합성수'}는?`, choices, answer: [String(right)],
+        hint: '3으로 나누어떨어지는지 (각 자리 숫자의 합이 3의 배수인지), 7로 나누어떨어지는지 확인해 봐요.',
+        explain: `${comps.map((n) => `$${n} = ${split(n)}$`).join(', ')}${asPrime ? `${ro(tail(comps[comps.length - 1]))} 쪼개져요.` : `${raseo(tail(right))} 합성수예요.`} ${asPrime ? `${right}${jo(String(right), '은', '는')} 어떤 수로도 나누어떨어지지 않는 소수예요.` : `나머지 ${others.sort((a, b) => a - b).join(', ')}${jo(String(Math.max(...others)), '은', '는')} 소수예요.`}` };
+    }
+    if (kind === 'facts') {
+      const askTrue = Math.random() < 0.5;
+      const right = pick(PRIME_FACTS[askTrue]);
+      const others = sample(PRIME_FACTS[!askTrue], 3);
+      const wrongs = askTrue ? others : [right];
+      return { q: `다음 중 ${askTrue ? '옳은' : '옳지 않은'} 것은?`, choices: shuffle([right, ...others]), answer: [right],
+        hint: '1과 2를 떠올려 봐요. 둘 다 특별한 수예요.',
+        explain: `${askTrue ? `'${right}'가 옳아요. ` : ''}${wrongs.map((w) => `'${w}' → ${WHY_FACT[w]}`).join(' ')}` };
+    }
+    if (kind === 'oddSum') {
+      // 두 소수의 합이 홀수 → 하나는 반드시 2
+      const big = pick([3, 5, 11, 17, 29, 41, 47, 59, 71].filter((p) => isPrime(p)));
+      const n = big + 2;
+      return { q: `두 소수를 더했더니 ${J(n, '이', '가')} 되었어요. 두 소수 중 큰 수는?`, answer: [String(big)],
+        hint: '홀수 + 홀수 = 짝수예요. 합이 홀수가 되려면?',
+        explain: `① 2를 빼면 소수는 모두 홀수이고, 홀수 + 홀수는 짝수예요. ② 합 ${J(n, '이', '가')} 홀수이니까 한 수는 짝수인 소수 2! ③ 다른 수는 $${n} - 2 = ${big}$ (소수 맞음). 그래서 ${big}${ieyo(big)}.` };
+    }
+    if (kind === 'compCount') {
+      const n = pick([10, 12, 15, 20, 25, 30]);
+      const p = primesIn(1, n);
+      const c = n - 1 - p.length;
+      return { q: `1부터 ${n}까지의 자연수 중에서 합성수는 몇 개일까요?`, answer: [String(c), `${c}개`], suffix: '개',
+        hint: '소수를 먼저 세고, 전체에서 소수와 1을 빼요.',
+        explain: `① 소수: ${p.join(', ')} → ${p.length}개 ② 1은 소수도 합성수도 아니에요. ③ 합성수 = $${n} - 1 - ${p.length} = ${c}$, 그래서 ${c}개예요.` };
+    }
+    if (kind === 'sumRange') {
+      const a = rnd(2, 30), b = a + rnd(6, 10);
+      const p = primesIn(a, b);
+      if (p.length < 2) return primeComposite(2);
+      const sum = p.reduce((x, y) => x + y, 0);
+      return { q: `${a}부터 ${b}까지의 자연수 중에서 소수를 모두 더하면?`, answer: [String(sum)],
+        hint: '먼저 소수를 모두 찾고, 그다음 더해요.',
+        explain: `① 소수 찾기: ${p.join(', ')} ② 모두 더하면 $${p.join(' + ')} = ${sum}$` };
+    }
+    // three: 약수가 3개인 수 = 소수를 두 번 곱한 수
+    const n = pick([10, 20, 30, 50, 60, 100]);
+    const sq = primesIn(2, 10).map((p) => p * p).filter((v) => v < n);
+    return { q: `${n}보다 작은 자연수 중에서 약수가 정확히 3개인 수는 몇 개일까요?`, answer: [String(sq.length), `${sq.length}개`], suffix: '개',
+      hint: '4의 약수는 1, 2, 4로 3개예요. 4는 2 × 2! 비슷한 수를 찾아봐요.',
+      explain: `약수가 3개인 수는 소수를 두 번 곱한 수예요: ${sq.map((v) => `$${v} = ${Math.sqrt(v)} \\times ${Math.sqrt(v)}$`).join(', ')}. 예를 들어 ${sq[sq.length - 1]}의 약수는 ${divisors(sq[sq.length - 1]).join(', ')}. ${n}보다 작은 것은 ${sq.length}개예요.` };
   }
 
   // ---------- 영어 공통 재료 ----------
@@ -716,7 +850,7 @@ const Generators = (() => {
   }
 
   const GENS = {
-    'linear-eq': linearEq, proportion, 'plane-area': planeArea,
+    'linear-eq': linearEq, proportion, 'plane-area': planeArea, 'prime-composite': primeComposite,
     'third-person': thirdPerson, 'do-does': doDoes, 'history-combo': historyCombo,
   };
 

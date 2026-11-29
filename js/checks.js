@@ -63,6 +63,9 @@ const Checks = (() => {
       if (v !== null) return v;
     }
     const t = plain(q.q);
+    const nDiv = (n) => { let c = 0; for (let i = 1; i <= n; i++) if (n % i === 0) c++; return c; };
+    const dm = t.match(/^(\d+)의약수는몇개/);
+    if (dm) return nDiv(+dm[1]);
     let m = t.match(/^\$x([+-])(\d+)=(-?\d+)\$$/);
     if (m) return m[1] === '+' ? m[3] - m[2] : +m[3] + +m[2];
     m = t.match(/^\$(-?\d+)=x\+(\d+)\$$/);
@@ -112,6 +115,13 @@ const Checks = (() => {
         const a = m[1] === '' ? 1 : m[1] === '-' ? -1 : +m[1];
         if (q.point[0] !== +m[2] || q.point[1] !== a * +m[2]) issues.push(`검산 불일치: 정답 점은 (${+m[2]}, ${a * +m[2]})`);
       }
+    }
+    // 소수 · 합성수 고르기: 보기 중 조건에 맞는 수가 정답 하나뿐인지 직접 확인
+    const pm = plain(q.q).match(/^다음중(소수|합성수)는\?$/);
+    if (pm && t === 'choice' && (q.choices || []).every((c) => /^\d+$/.test(c))) {
+      const prime = (n) => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+      const fit = q.choices.filter((c) => (pm[1] === '소수' ? prime(+c) : +c > 1 && !prime(+c)));
+      if (fit.length !== 1 || norm(fit[0]) !== norm((q.answer || [])[0])) issues.push(`검산 불일치: 조건에 맞는 보기는 ${fit.join(', ') || '없음'}`);
     }
     const calc = recompute(q);
     if (calc !== null && (q.answer || []).length && norm(q.answer[0]) !== String(calc)) {
